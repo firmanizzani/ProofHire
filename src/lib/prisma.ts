@@ -1,4 +1,16 @@
 import "server-only";
+import { PrismaClient } from "@prisma/client";
 
-// Placeholder until @prisma/client is installed and `prisma generate` is run.
-export const prisma = null;
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+}
