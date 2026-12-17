@@ -1,0 +1,11 @@
+// Prisma schema placeholder.
+// Configure datasource and models here once Prisma is installed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
