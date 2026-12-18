@@ -1,8 +1,16 @@
-import { NextResponse } from "next/server";
+import { apiSuccess, handleRouteError } from "@/lib/response";
+import { authService } from "@/services/auth/auth.service";
+import { requireAuthUser } from "@/services/auth/session";
 
 export async function GET() {
-  return NextResponse.json(
-    { message: "Not implemented" },
-    { status: 501 }
-  );
+  try {
+    const authUser = await requireAuthUser();
+    return apiSuccess(
+      await authService.getProfile(authUser.id),
+      "Profil berhasil diambil.",
+      200,
+    );
+  } catch (e) {
+    return handleRouteError(e);
+  }
 }
