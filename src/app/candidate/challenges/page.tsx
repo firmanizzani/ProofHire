@@ -1,7 +1,5 @@
+import { CandidateChallengesView } from "@/components/candidate/CandidateChallengesView";
+
 export default function CandidateChallengesPage() {
-  return (
-    <main>
-      <h1>Candidate Challenges</h1>
-    </main>
-  );
+  return <CandidateChallengesView />;
 }
