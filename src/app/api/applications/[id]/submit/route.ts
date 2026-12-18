@@ -1,12 +1,23 @@
-import { NextResponse } from "next/server";
+import { apiSuccess, handleRouteError } from "@/lib/response";
+import { requireAuthUser } from "@/services/auth/session";
+import { submitWork } from "@/services/submission/submission.service";
+import {
+  submitSubmissionBodySchema,
+  submitSubmissionParamsSchema,
+} from "@/validations/submission";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  await params;
-  return NextResponse.json(
-    { message: "Not implemented" },
-    { status: 501 }
-  );
+  try {
+    const user = await requireAuthUser("CANDIDATE");
+    const { id } = submitSubmissionParamsSchema.parse(await params);
+    const body = submitSubmissionBodySchema.parse(await request.json());
+    const data = await submitWork(user, id, body);
+
+    return apiSuccess(data, "Kirim karya berhasil.", 201);
+  } catch (error) {
+    return handleRouteError(error);
+  }
 }

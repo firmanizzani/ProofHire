@@ -9,7 +9,7 @@ export function apiSuccess<T>(data: T, message: string, status = 200) {
       message,
       data,
     },
-    { status },
+    { status }
   );
 }
 
@@ -17,7 +17,7 @@ export function apiError(
   code: string,
   message: string,
   status = 400,
-  details?: unknown,
+  details?: unknown
 ) {
   return NextResponse.json(
     {
@@ -28,7 +28,7 @@ export function apiError(
         ...(details !== undefined ? { details } : {}),
       },
     },
-    { status },
+    { status }
   );
 }
 
@@ -49,14 +49,14 @@ export function handleRouteError(error: unknown) {
   return apiError(
     "INTERNAL_SERVER_ERROR",
     "Terjadi kesalahan pada server.",
-    500,
+    500
   );
 }
 
 export function jsonSuccess<T>(
   data: T,
   status = 200,
-  message = "Operasi berhasil.",
+  message = "Operasi berhasil."
 ) {
   return apiSuccess(data, message, status);
 }
@@ -65,7 +65,7 @@ export function jsonError(
   message: string,
   status = 400,
   code = "VALIDATION_ERROR",
-  details?: unknown,
+  details?: unknown
 ) {
   return apiError(code, message, status, details);
 }
