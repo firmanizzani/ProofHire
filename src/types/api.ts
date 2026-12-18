@@ -15,3 +15,22 @@ export interface ApiErrorResponse {
 }
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+export type UserRole = "CANDIDATE" | "RECRUITER";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: UserRole;
+}
+
+export class AppError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public status = 400,
+    public details?: unknown,
+  ) {
+    super(message);
+    this.name = "AppError";
+  }
+}
