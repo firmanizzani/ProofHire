@@ -1,3 +1,21 @@
+export interface ApiSuccessResponse<T> {
+  success: true;
+  message: string;
+  data: T;
+}
+
+export interface ApiErrorDetail {
+  code: string;
+  message: string;
+}
+
+export interface ApiErrorResponse {
+  success: false;
+  error: ApiErrorDetail;
+}
+
+export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+
 export type UserRole = "CANDIDATE" | "RECRUITER";
 
 export interface AuthUser {
@@ -10,6 +28,10 @@ export type ApiErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "EMAIL_EXISTS"
+  | "EMAIL_ALREADY_EXISTS"
+  | "INVALID_CREDENTIALS"
   | "CHALLENGE_NOT_FOUND"
   | "APPLICATION_NOT_FOUND"
   | "SUBMISSION_NOT_FOUND"
@@ -19,7 +41,8 @@ export type ApiErrorCode =
   | "ALREADY_ASSESSED"
   | "INCOMPLETE_SCORES"
   | "INVALID_CRITERIA"
-  | "INTERNAL_SERVER_ERROR";
+  | "INTERNAL_SERVER_ERROR"
+  | (string & {});
 
 export class AppError extends Error {
   public readonly status: number;
@@ -29,7 +52,7 @@ export class AppError extends Error {
   constructor(
     code: ApiErrorCode,
     message: string,
-    status: number,
+    status = 400,
     details?: unknown
   ) {
     super(message);
