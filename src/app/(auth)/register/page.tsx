@@ -1,7 +1,10 @@
+import { AuthShell } from "@/components/auth/AuthShell";
+import { RegisterForm } from "@/components/auth/RegisterForm";
+
 export default function RegisterPage() {
   return (
-    <main>
-      <h1>Register</h1>
-    </main>
+    <AuthShell headline="Buktikan skill lewat karya nyata.">
+      <RegisterForm />
+    </AuthShell>
   );
 }

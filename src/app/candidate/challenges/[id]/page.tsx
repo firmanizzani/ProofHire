@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CandidateChallengesView } from "@/components/candidate/CandidateChallengesView";
 
 async function ChallengeDetailContent({
   params,
@@ -6,8 +7,7 @@ async function ChallengeDetailContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-
-  return <h1>Challenge {id}</h1>;
+  return <CandidateChallengesView initialChallengeId={id} singleMode />;
 }
 
 export default function CandidateChallengeDetailPage({
@@ -16,10 +16,14 @@ export default function CandidateChallengeDetailPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <main>
-      <Suspense fallback={<p>Loading challenge...</p>}>
-        <ChallengeDetailContent params={params} />
-      </Suspense>
-    </main>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-sky text-sm font-semibold text-ink">
+          Memuat detail tantangan...
+        </div>
+      }
+    >
+      <ChallengeDetailContent params={params} />
+    </Suspense>
   );
 }
