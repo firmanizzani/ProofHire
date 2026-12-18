@@ -6,12 +6,18 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string;
   hint?: string;
+  hideLabel?: boolean;
+  invalid?: boolean;
+  suffix?: string;
 }
 
 export function Input({
   label,
   error,
   hint,
+  hideLabel = false,
+  invalid = false,
+  suffix,
   type = "text",
   className = "",
   id,
@@ -22,13 +28,14 @@ export function Input({
   const [showPassword, setShowPassword] = useState(false);
 
   const isPassword = type === "password";
+  const hasError = Boolean(error) || invalid;
   const resolvedType = isPassword && showPassword ? "text" : type;
 
   return (
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={inputId}
-        className="text-sm font-semibold text-ink"
+        className={hideLabel ? "sr-only" : "text-sm font-semibold text-ink"}
       >
         {label}
       </label>
@@ -36,14 +43,22 @@ export function Input({
         <input
           id={inputId}
           type={resolvedType}
-          aria-invalid={Boolean(error)}
+          aria-invalid={hasError}
           className={`h-12 w-full rounded-2xl border bg-surface px-4 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:bg-card focus:outline-none focus:ring-2 ${
-            error
+            hasError
               ? "border-danger focus:ring-danger/25"
               : "border-border focus:border-grass focus:ring-grass/25"
-          } ${isPassword ? "pr-12" : ""} ${className}`}
+          } ${isPassword ? "pr-12" : ""} ${suffix ? "pr-10" : ""} ${className}`}
           {...props}
         />
+        {suffix && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted"
+          >
+            {suffix}
+          </span>
+        )}
         {isPassword && (
           <button
             type="button"

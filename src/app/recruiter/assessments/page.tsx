@@ -1,7 +1,8 @@
+import { AssessmentsView } from "@/components/recruiter/AssessmentsView";
+
+export const instant = false;
+
 export default function RecruiterAssessmentsPage() {
-  return (
-    <main>
-      <h1>Recruiter Assessments</h1>
-    </main>
-  );
+  return <AssessmentsView />;
 }
+
