@@ -1,6 +1,12 @@
 import React from "react";
 
-type ChipVariant = "cream" | "grass" | "sky" | "danger" | "neutral";
+type ChipVariant =
+  | "cream"
+  | "grass"
+  | "sky"
+  | "danger"
+  | "neutral"
+  | "amber";
 
 interface ChipProps {
   children: React.ReactNode;
@@ -14,6 +20,7 @@ const variantClasses: Record<ChipVariant, string> = {
   sky: "bg-sky/40 text-ink border border-sky",
   danger: "bg-danger-soft text-danger border border-danger-border",
   neutral: "bg-surface text-muted border border-border",
+  amber: "bg-amber-50 text-amber-700 border border-amber-200",
 };
 
 export function Chip({
