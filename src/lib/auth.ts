@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { AppError, AuthUser } from "@/types/api";
 
 export const AUTH_COOKIE_NAME = "proofhire_token";
-const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7;
+const TOKEN_TTL_SECONDS = 86400; // 24 jam (A-04 & API 2)
 
 function jwtSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -58,5 +58,15 @@ export function setAuthCookie(res: NextResponse, token: string): void {
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: TOKEN_TTL_SECONDS,
+  });
+}
+
+export function clearAuthCookie(res: NextResponse): void {
+  res.cookies.set(AUTH_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
   });
 }

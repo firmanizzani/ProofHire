@@ -2,28 +2,6 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { CreateChallengeInput } from "@/validations/challenge";
 
-// Kriteria hanya disertakan untuk recruiter agar rubrik tidak bocor ke kandidat (PRD Fitur 3)
-const challengeSelect = (includeCriteria: boolean) => ({
-  id: true,
-  recruiterId: true,
-  title: true,
-  position: true,
-  description: true,
-  createdAt: true,
-  recruiter: { select: { id: true, name: true } },
-  stages: {
-    orderBy: { stageNumber: "asc" as const },
-    select: {
-      id: true,
-      stageNumber: true,
-      instructions: true,
-      ...(includeCriteria
-        ? { criteria: { select: { id: true, name: true, weight: true } } }
-        : {}),
-    },
-  },
-});
-
 export const challengeRepository = {
   create: (recruiterId: string, input: CreateChallengeInput) =>
     prisma.challenge.create({
@@ -40,19 +18,143 @@ export const challengeRepository = {
           },
         },
       },
-      select: challengeSelect(true),
+      include: {
+        stages: {
+          orderBy: { stageNumber: "asc" },
+          include: { criteria: true },
+        },
+      },
     }),
 
-  list: (recruiterId?: string) =>
+  listForCandidate: (candidateId: string) =>
     prisma.challenge.findMany({
-      where: recruiterId ? { recruiterId } : undefined,
       orderBy: { createdAt: "desc" },
-      select: challengeSelect(Boolean(recruiterId)),
+      select: {
+        id: true,
+        title: true,
+        position: true,
+        description: true,
+        recruiter: { select: { name: true } },
+        applications: {
+          where: { candidateId },
+          take: 1,
+          select: {
+            id: true,
+            submissions: {
+              take: 1,
+              select: { id: true, assessment: { select: { id: true } } },
+            },
+          },
+        },
+      },
     }),
 
-  findById: (id: string, includeCriteria: boolean) =>
+  listForRecruiter: (recruiterId: string) =>
+    prisma.challenge.findMany({
+      where: { recruiterId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        position: true,
+        description: true,
+        applications: {
+          select: {
+            id: true,
+            submissions: {
+              select: { id: true, assessment: { select: { id: true } } },
+            },
+          },
+        },
+      },
+    }),
+
+  findDetailForCandidate: (id: string, candidateId: string) =>
     prisma.challenge.findUnique({
       where: { id },
-      select: challengeSelect(includeCriteria),
+      select: {
+        id: true,
+        title: true,
+        position: true,
+        description: true,
+        recruiter: { select: { name: true } },
+        stages: {
+          orderBy: { stageNumber: "asc" },
+          take: 1,
+          select: { id: true, stageNumber: true, instructions: true },
+        },
+        applications: {
+          where: { candidateId },
+          take: 1,
+          select: {
+            id: true,
+            appliedAt: true,
+            submissions: {
+              take: 1,
+              select: {
+                id: true,
+                applicationId: true,
+                stageId: true,
+                repositoryUrl: true,
+                summary: true,
+                submittedAt: true,
+                assessment: { select: { id: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+
+  findDetailForRecruiter: (id: string) =>
+    prisma.challenge.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        recruiterId: true,
+        title: true,
+        position: true,
+        description: true,
+        stages: {
+          orderBy: { stageNumber: "asc" },
+          take: 1,
+          select: {
+            id: true,
+            stageNumber: true,
+            instructions: true,
+            criteria: { select: { id: true, name: true, weight: true } },
+            submissions: {
+              orderBy: { submittedAt: "desc" },
+              select: {
+                id: true,
+                applicationId: true,
+                stageId: true,
+                repositoryUrl: true,
+                summary: true,
+                submittedAt: true,
+                application: {
+                  select: { candidate: { select: { id: true, name: true } } },
+                },
+                assessment: {
+                  select: {
+                    id: true,
+                    submissionId: true,
+                    recruiterId: true,
+                    finalScore: true,
+                    assessedAt: true,
+                    scores: {
+                      select: {
+                        criterionId: true,
+                        score: true,
+                        criterion: { select: { name: true, weight: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     }),
 };
