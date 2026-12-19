@@ -73,8 +73,8 @@ export function validateChallengeForm(
   const errors: ChallengeFormErrors = { rows: {} };
 
   const title = values.title.trim();
-  if (title.length < 3 || title.length > LIMITS.title) {
-    errors.title = `Judul wajib diisi (3–${LIMITS.title} karakter).`;
+  if (title.length < 1 || title.length > LIMITS.title) {
+    errors.title = `Judul wajib diisi (1–${LIMITS.title} karakter).`;
   }
 
   if (!values.position) {
@@ -82,13 +82,13 @@ export function validateChallengeForm(
   }
 
   const description = values.description.trim();
-  if (description.length < 10 || description.length > LIMITS.description) {
-    errors.description = `Deskripsi wajib diisi (10–${LIMITS.description} karakter).`;
+  if (description.length < 1 || description.length > LIMITS.description) {
+    errors.description = `Deskripsi wajib diisi (1–${LIMITS.description} karakter).`;
   }
 
   const instructions = values.instructions.trim();
-  if (instructions.length < 10 || instructions.length > LIMITS.instructions) {
-    errors.instructions = `Instruksi tugas wajib diisi (10–${LIMITS.instructions} karakter).`;
+  if (instructions.length < 1 || instructions.length > LIMITS.instructions) {
+    errors.instructions = `Instruksi tugas wajib diisi (1–${LIMITS.instructions} karakter).`;
   }
 
   if (values.criteria.length < MIN_CRITERIA) {
