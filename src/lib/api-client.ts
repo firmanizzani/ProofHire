@@ -1,8 +1,10 @@
 import type { ApiResponse } from "@/types/api";
 import type { LoginPayload, RegisterPayload, User } from "@/types/auth";
 import type {
+  ApplicationStatus,
   CandidateApplication,
-  CandidateChallenge,
+  CandidateChallengeDetail,
+  CandidateChallengeListItem,
   CandidateSubmission,
   SubmitWorkPayload,
 } from "@/types/challenge";
@@ -20,8 +22,7 @@ export class ApiClientError extends Error {
 }
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-export const USE_MOCK_API =
-  process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
+export const USE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API === "true";
 
 /**
  * Wrapper Fetch API internal (/api/...) dengan credentials: "include"
@@ -67,10 +68,56 @@ export async function apiFetch<T>(
 }
 
 // ---------------------------------------------------------------------------
-// Mock Store (sementara sebelum backend siap; tidak menyimpan JWT di localStorage)
+// Backend API DTOs for Candidate Challenges
+// ---------------------------------------------------------------------------
+interface BackendChallengeListItem {
+  id: string;
+  title: string;
+  position: string;
+  description: string;
+  recruiterName: string;
+  applicationStatus: ApplicationStatus;
+}
+
+interface BackendChallengeDetail {
+  id: string;
+  title: string;
+  position: string;
+  description: string;
+  recruiterName: string;
+  stage?: {
+    id: string;
+    stageNumber: number;
+    instructions: string;
+  } | null;
+  applicationStatus: ApplicationStatus;
+  application: {
+    id: string;
+    appliedAt: string;
+    submission: {
+      id: string;
+      applicationId: string;
+      stageId: string;
+      repositoryUrl: string;
+      summary: string;
+      submittedAt: string;
+    } | null;
+  } | null;
+}
+
+interface BackendApplyResponse {
+  id: string;
+  challengeId: string;
+  candidateId: string;
+  status: ApplicationStatus;
+  appliedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Mock Store (aktif hanya jika NEXT_PUBLIC_USE_MOCK_API=true)
 // ---------------------------------------------------------------------------
 const MOCK_SESSION_KEY = "proofhire_mock_session_user";
-const MOCK_CHALLENGES_KEY = "proofhire_mock_candidate_challenges_v2";
+const MOCK_CHALLENGES_KEY = "proofhire_mock_candidate_challenges_v3";
 
 const MOCK_USERS: Array<User & { password: string }> = [
   {
@@ -89,18 +136,18 @@ const MOCK_USERS: Array<User & { password: string }> = [
   },
 ];
 
-const INITIAL_MOCK_CHALLENGES: CandidateChallenge[] = [
+const INITIAL_MOCK_CHALLENGES: CandidateChallengeDetail[] = [
   {
     id: "chl-1",
     title: "Landing Page Responsif untuk Produk Fiktif",
-    role: "Frontend",
-    level: "Junior",
-    shortDescription:
+    position: "Frontend Developer",
+    description:
       "Bangun landing page dari brief desain yang diberikan. Fokus pada struktur HTML, responsivitas, dan kerapian komponen.",
+    recruiterName: "Dian Kusuma",
     instructions:
       "Bangun landing page responsif menggunakan HTML, CSS, dan JavaScript dengan fokus pada struktur markup, responsivitas, dan kerapian komponen. Kumpulkan tautan repository GitHub beserta ringkasan keputusan desainmu.",
-    guidebookUrl: "https://proofhire.dev/guidebook/landing-page-responsif",
-    stageLabel: "Tahap 1 · Pengiriman tautan repository",
+    stageNumber: 1,
+    applicationStatus: "APPLIED",
     application: {
       id: "app-1",
       status: "APPLIED",
@@ -111,14 +158,14 @@ const INITIAL_MOCK_CHALLENGES: CandidateChallenge[] = [
   {
     id: "chl-2",
     title: "REST API Manajemen Tugas",
-    role: "Backend",
-    level: "Junior",
-    shortDescription:
+    position: "Backend Developer",
+    description:
       "Rancang endpoint CRUD tugas dengan autentikasi JWT, validasi masukan, dan dokumentasi singkat penggunaan API.",
+    recruiterName: "Dian Kusuma",
     instructions:
       "Rancang REST API manajemen tugas dengan endpoint register, login, dan CRUD tugas menggunakan autentikasi JWT. Sertakan validasi masukan serta README singkat cara menjalankan dan menggunakan API.",
-    guidebookUrl: "https://proofhire.dev/guidebook/rest-api-manajemen-tugas",
-    stageLabel: "Tahap 1 · Pengiriman tautan repository",
+    stageNumber: 1,
+    applicationStatus: "SUBMITTED",
     application: {
       id: "app-2",
       status: "SUBMITTED",
@@ -135,14 +182,14 @@ const INITIAL_MOCK_CHALLENGES: CandidateChallenge[] = [
   {
     id: "chl-3",
     title: "Redesain Aplikasi Kasir untuk UMKM",
-    role: "UI/UX",
-    level: "Magang",
-    shortDescription:
+    position: "UI/UX Designer",
+    description:
       "Susun alur dan antarmuka kasir yang mudah dipakai, lengkap dengan alasan keputusan desain pada ringkasan.",
+    recruiterName: "Dian Kusuma",
     instructions:
       "Susun alur dan antarmuka kasir UMKM yang mudah dipakai (pilih produk, keranjang, dan struk) dalam bentuk prototipe interaktif atau web sederhana, lalu jelaskan alasan keputusan desainmu pada ringkasan karya.",
-    guidebookUrl: "https://proofhire.dev/guidebook/redesain-aplikasi-kasir",
-    stageLabel: "Tahap 1 · Pengiriman tautan repository",
+    stageNumber: 1,
+    applicationStatus: "NOT_APPLIED",
     application: null,
   },
 ];
@@ -171,7 +218,7 @@ function setMockSessionUser(user: User | null) {
   window.sessionStorage.setItem(MOCK_SESSION_KEY, JSON.stringify(user));
 }
 
-function getMockChallenges(): CandidateChallenge[] {
+function getMockChallenges(): CandidateChallengeDetail[] {
   if (typeof window === "undefined") return INITIAL_MOCK_CHALLENGES;
   const raw = window.sessionStorage.getItem(MOCK_CHALLENGES_KEY);
   if (!raw) {
@@ -182,13 +229,13 @@ function getMockChallenges(): CandidateChallenge[] {
     return INITIAL_MOCK_CHALLENGES;
   }
   try {
-    return JSON.parse(raw) as CandidateChallenge[];
+    return JSON.parse(raw) as CandidateChallengeDetail[];
   } catch {
     return INITIAL_MOCK_CHALLENGES;
   }
 }
 
-function saveMockChallenges(challenges: CandidateChallenge[]) {
+function saveMockChallenges(challenges: CandidateChallengeDetail[]) {
   if (typeof window === "undefined") return;
   window.sessionStorage.setItem(MOCK_CHALLENGES_KEY, JSON.stringify(challenges));
 }
@@ -196,9 +243,17 @@ function saveMockChallenges(challenges: CandidateChallenge[]) {
 export const authApi = {
   async register(payload: RegisterPayload): Promise<User> {
     if (!USE_MOCK_API) {
-      return apiFetch<User>("/api/auth/register", {
+      await apiFetch<User>("/api/auth/register", {
         method: "POST",
         body: JSON.stringify(payload),
+      });
+      // Backend /api/auth/register tidak mengeset cookie; login otomatis agar sesi aktif.
+      return apiFetch<User>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: payload.email,
+          password: payload.password,
+        }),
       });
     }
 
@@ -288,22 +343,57 @@ export const authApi = {
 };
 
 export const candidateApi = {
-  async listChallenges(): Promise<CandidateChallenge[]> {
+  async listChallenges(): Promise<CandidateChallengeListItem[]> {
     if (!USE_MOCK_API) {
-      return apiFetch<CandidateChallenge[]>("/api/challenges", {
-        method: "GET",
-      });
+      const rows = await apiFetch<BackendChallengeListItem[]>(
+        "/api/challenges",
+        { method: "GET" }
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        position: row.position,
+        description: row.description,
+        recruiterName: row.recruiterName,
+        applicationStatus: row.applicationStatus,
+      }));
     }
 
     await delay(300);
-    return getMockChallenges();
+    return getMockChallenges().map((c) => ({
+      id: c.id,
+      title: c.title,
+      position: c.position,
+      description: c.description,
+      recruiterName: c.recruiterName,
+      applicationStatus: c.applicationStatus,
+    }));
   },
 
-  async getChallenge(id: string): Promise<CandidateChallenge> {
+  async getChallenge(id: string): Promise<CandidateChallengeDetail> {
     if (!USE_MOCK_API) {
-      return apiFetch<CandidateChallenge>(`/api/challenges/${id}`, {
-        method: "GET",
-      });
+      const detail = await apiFetch<BackendChallengeDetail>(
+        `/api/challenges/${id}`,
+        { method: "GET" }
+      );
+      return {
+        id: detail.id,
+        title: detail.title,
+        position: detail.position,
+        description: detail.description,
+        recruiterName: detail.recruiterName,
+        instructions: detail.stage?.instructions || detail.description,
+        stageNumber: detail.stage?.stageNumber ?? 1,
+        applicationStatus: detail.applicationStatus,
+        application: detail.application
+          ? {
+              id: detail.application.id,
+              status: detail.applicationStatus,
+              appliedAt: detail.application.appliedAt,
+              submission: detail.application.submission,
+            }
+          : null,
+      };
     }
 
     await delay(250);
@@ -320,12 +410,18 @@ export const candidateApi = {
 
   async apply(challengeId: string): Promise<CandidateApplication> {
     if (!USE_MOCK_API) {
-      return apiFetch<CandidateApplication>(
+      const res = await apiFetch<BackendApplyResponse>(
         `/api/challenges/${challengeId}/apply`,
         {
           method: "POST",
         }
       );
+      return {
+        id: res.id,
+        status: res.status,
+        appliedAt: res.appliedAt,
+        submission: null,
+      };
     }
 
     await delay(450);
@@ -342,7 +438,7 @@ export const candidateApi = {
     if (challenges[index].application) {
       throw new ApiClientError(
         "ALREADY_APPLIED",
-        "Kamu sudah melamar tantangan ini. Satu kandidat hanya bisa melamar satu kali.",
+        "Anda sudah melamar pada tantangan ini.",
         409
       );
     }
@@ -354,7 +450,11 @@ export const candidateApi = {
       submission: null,
     };
 
-    challenges[index] = { ...challenges[index], application };
+    challenges[index] = {
+      ...challenges[index],
+      applicationStatus: "APPLIED",
+      application,
+    };
     saveMockChallenges(challenges);
     return application;
   },
@@ -377,18 +477,18 @@ export const candidateApi = {
     const trimmedUrl = payload.repositoryUrl.trim();
     const trimmedSummary = payload.summary.trim();
 
-    if (!trimmedUrl.startsWith("https://")) {
+    if (!trimmedUrl.startsWith("https://") && !trimmedUrl.startsWith("http://")) {
       throw new ApiClientError(
-        "INVALID_REPOSITORY_URL",
-        "Pengiriman gagal. Tautan repository harus diawali https://. Isianmu masih tersimpan, perbaiki tautan lalu coba lagi.",
+        "VALIDATION_ERROR",
+        "URL repositori harus menggunakan format HTTP/HTTPS yang valid.",
         400
       );
     }
 
     if (trimmedSummary.length < 1 || trimmedSummary.length > 1000) {
       throw new ApiClientError(
-        "INVALID_SUMMARY",
-        "Ringkasan karya wajib diisi (1–1000 karakter).",
+        "VALIDATION_ERROR",
+        "Ringkasan wajib diisi (1–1000 karakter).",
         400
       );
     }
@@ -400,7 +500,7 @@ export const candidateApi = {
     if (index === -1 || !challenges[index].application) {
       throw new ApiClientError(
         "APPLICATION_NOT_FOUND",
-        "Data lamaran tidak ditemukan.",
+        "Lamaran tidak ditemukan.",
         404
       );
     }
@@ -414,6 +514,7 @@ export const candidateApi = {
 
     challenges[index] = {
       ...challenges[index],
+      applicationStatus: "SUBMITTED",
       application: {
         ...challenges[index].application,
         status: "SUBMITTED",

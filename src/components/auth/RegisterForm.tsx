@@ -32,8 +32,8 @@ export function RegisterForm() {
       return;
     }
 
-    if (password.length < 6) {
-      setErrorMessage("Password minimal 6 karakter.");
+    if (password.length < 8) {
+      setErrorMessage("Password minimal 8 karakter.");
       return;
     }
 
@@ -113,7 +113,7 @@ export function RegisterForm() {
         type="password"
         name="password"
         autoComplete="new-password"
-        placeholder="Minimal 6 karakter"
+        placeholder="Minimal 8 karakter"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         disabled={isLoading}

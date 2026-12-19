@@ -1,18 +1,21 @@
 "use client";
 
 import React from "react";
-import type { CandidateChallenge } from "@/types/challenge";
+import type { CandidateChallengeListItem } from "@/types/challenge";
 import { Chip } from "@/components/ui/Chip";
 import { Button } from "@/components/ui/Button";
 
 interface ChallengeCardProps {
-  challenge: CandidateChallenge;
+  challenge: CandidateChallengeListItem;
   isSelected?: boolean;
   onSelect?: (id: string) => void;
 }
 
-function getStatusBadge(challenge: CandidateChallenge, isSelected: boolean) {
-  const status = challenge.application?.status;
+function getStatusBadge(
+  challenge: CandidateChallengeListItem,
+  isSelected: boolean
+) {
+  const status = challenge.applicationStatus;
   if (status === "SUBMITTED" || status === "ASSESSED") {
     return { label: "Karya terkirim", variant: "grass" as const };
   }
@@ -42,8 +45,8 @@ export function ChallengeCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Chip variant="cream">{challenge.role}</Chip>
-          <Chip variant="neutral">{challenge.level}</Chip>
+          <Chip variant="cream">{challenge.position}</Chip>
+          <Chip variant="neutral">{challenge.recruiterName}</Chip>
         </div>
         {badge && <Chip variant={badge.variant}>{badge.label}</Chip>}
       </div>

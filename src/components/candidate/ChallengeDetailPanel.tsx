@@ -5,7 +5,7 @@ import { ApiClientError, candidateApi } from "@/lib/api-client";
 import type {
   ApplicationStatus,
   CandidateApplication,
-  CandidateChallenge,
+  CandidateChallengeDetail,
   CandidateSubmission,
 } from "@/types/challenge";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -17,8 +17,8 @@ import { SubmitWorkForm } from "@/components/candidate/SubmitWorkForm";
 import { SubmissionSuccessCard } from "@/components/candidate/SubmissionSuccessCard";
 
 interface ChallengeDetailPanelProps {
-  challenge: CandidateChallenge;
-  onChallengeUpdated: (updated: CandidateChallenge) => void;
+  challenge: CandidateChallengeDetail;
+  onChallengeUpdated: (updated: CandidateChallengeDetail) => void;
   onBackToList?: () => void;
 }
 
@@ -31,8 +31,7 @@ export function ChallengeDetailPanel({
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applySuccessMsg, setApplySuccessMsg] = useState<string | null>(null);
 
-  const status: ApplicationStatus =
-    challenge.application?.status ?? "NOT_APPLIED";
+  const status: ApplicationStatus = challenge.applicationStatus;
 
   async function handleApply() {
     setApplyError(null);
@@ -48,6 +47,7 @@ export function ChallengeDetailPanel({
       );
       onChallengeUpdated({
         ...challenge,
+        applicationStatus: "APPLIED",
         application,
       });
     } catch (error) {
@@ -65,6 +65,7 @@ export function ChallengeDetailPanel({
     if (!challenge.application) return;
     onChallengeUpdated({
       ...challenge,
+      applicationStatus: "SUBMITTED",
       application: {
         ...challenge.application,
         status: "SUBMITTED",
@@ -85,9 +86,9 @@ export function ChallengeDetailPanel({
         <>
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Chip variant="cream">{challenge.role}</Chip>
-              <Chip variant="neutral">{challenge.level}</Chip>
-              <Chip variant="sky">Tahap 1</Chip>
+              <Chip variant="cream">{challenge.position}</Chip>
+              <Chip variant="neutral">{challenge.recruiterName}</Chip>
+              <Chip variant="sky">Tahap {challenge.stageNumber}</Chip>
             </div>
             <h2 className="mt-1 font-sans text-2xl font-bold text-ink sm:text-3xl">
               {challenge.title}

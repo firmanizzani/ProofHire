@@ -4,7 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiClientError, authApi, candidateApi } from "@/lib/api-client";
 import type { User } from "@/types/auth";
-import type { CandidateChallenge } from "@/types/challenge";
+import type {
+  CandidateChallengeDetail,
+  CandidateChallengeListItem,
+} from "@/types/challenge";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,12 +29,16 @@ export function CandidateChallengesView({
 }: CandidateChallengesViewProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [challenges, setChallenges] = useState<CandidateChallenge[]>([]);
+  const [challenges, setChallenges] = useState<CandidateChallengeListItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialChallengeId ?? null
   );
-  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [selectedDetail, setSelectedDetail] =
+    useState<CandidateChallengeDetail | null>(null);
+  const [isLoadingList, setIsLoadingList] = useState(true);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -45,7 +52,13 @@ export function CandidateChallengesView({
         setUser(currentUser);
 
         if (currentUser.role !== "CANDIDATE") {
-          setIsLoadingData(false);
+          setIsLoadingList(false);
+          return;
+        }
+
+        if (singleMode && initialChallengeId) {
+          setSelectedId(initialChallengeId);
+          setIsLoadingList(false);
           return;
         }
 
@@ -70,7 +83,7 @@ export function CandidateChallengesView({
       } finally {
         if (active) {
           setIsAuthChecking(false);
-          setIsLoadingData(false);
+          setIsLoadingList(false);
         }
       }
     }
@@ -79,11 +92,53 @@ export function CandidateChallengesView({
     return () => {
       active = false;
     };
-  }, [initialChallengeId]);
+  }, [initialChallengeId, singleMode]);
 
-  function handleChallengeUpdated(updated: CandidateChallenge) {
+  useEffect(() => {
+    if (!user || user.role !== "CANDIDATE" || !selectedId) {
+      return;
+    }
+
+    let active = true;
+    async function loadDetail(id: string) {
+      setIsLoadingDetail(true);
+      setDetailError(null);
+      try {
+        const detail = await candidateApi.getChallenge(id);
+        if (!active) return;
+        setSelectedDetail(detail);
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ApiClientError) {
+          setDetailError(error.message);
+        } else {
+          setDetailError("Gagal memuat detail tantangan.");
+        }
+        setSelectedDetail(null);
+      } finally {
+        if (active) {
+          setIsLoadingDetail(false);
+        }
+      }
+    }
+
+    loadDetail(selectedId);
+    return () => {
+      active = false;
+    };
+  }, [user, selectedId]);
+
+  function handleChallengeUpdated(updated: CandidateChallengeDetail) {
+    setSelectedDetail(updated);
     setChallenges((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
+      prev.map((item) =>
+        item.id === updated.id
+          ? {
+              ...item,
+              applicationStatus: updated.applicationStatus,
+            }
+          : item
+      )
     );
   }
 
@@ -136,9 +191,6 @@ export function CandidateChallengesView({
     );
   }
 
-  const selectedChallenge =
-    challenges.find((c) => c.id === selectedId) ?? null;
-
   return (
     <div className="relative flex min-h-screen flex-col bg-sky">
       <div
@@ -172,7 +224,7 @@ export function CandidateChallengesView({
             </div>
           )}
 
-          {isLoadingData ? (
+          {isLoadingList ? (
             <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-6">
                 <div className="h-44 animate-pulse rounded-[24px] bg-cream/70" />
@@ -184,9 +236,13 @@ export function CandidateChallengesView({
             </div>
           ) : singleMode ? (
             <div className="mt-8 max-w-2xl">
-              {selectedChallenge ? (
+              {isLoadingDetail ? (
+                <div className="h-96 animate-pulse rounded-[28px] bg-cream/70" />
+              ) : detailError ? (
+                <AlertBanner variant="error">{detailError}</AlertBanner>
+              ) : selectedDetail ? (
                 <ChallengeDetailPanel
-                  challenge={selectedChallenge}
+                  challenge={selectedDetail}
                   onChallengeUpdated={handleChallengeUpdated}
                 />
               ) : (
@@ -226,9 +282,13 @@ export function CandidateChallengesView({
               </section>
 
               <section className="lg:col-span-6 lg:sticky lg:top-6">
-                {selectedChallenge ? (
+                {isLoadingDetail ? (
+                  <div className="h-96 animate-pulse rounded-[28px] bg-cream/70" />
+                ) : detailError ? (
+                  <AlertBanner variant="error">{detailError}</AlertBanner>
+                ) : selectedDetail ? (
                   <ChallengeDetailPanel
-                    challenge={selectedChallenge}
+                    challenge={selectedDetail}
                     onChallengeUpdated={handleChallengeUpdated}
                   />
                 ) : (
