@@ -1,4 +1,8 @@
 import {
+  calculateWeightedScore,
+  roundHalfUpOneDecimal,
+} from "@/services/scoring.service";
+import {
   AppError,
   AssessedCriterionScore,
   CriterionScoreInput,
@@ -8,6 +12,7 @@ export interface StageCriterion {
   id: string;
   name: string;
   weight: number;
+  minimumScore: number;
 }
 
 export interface CalculatedAssessment {
@@ -15,17 +20,11 @@ export interface CalculatedAssessment {
   scores: AssessedCriterionScore[];
 }
 
-/**
- * Rounds a non-negative number to 1 decimal place using half-up semantics.
- */
-export function roundHalfUpOneDecimal(value: number): number {
-  return Math.floor(value * 10 + 0.5 + 1e-12) / 10;
-}
+export { roundHalfUpOneDecimal };
 
 /**
  * Validates that every criterion in the stage is scored exactly once (1-5)
- * and calculates weighted criterion scores + final score per ProofHire spec:
- * finalScore = sum((score / 5) * weight), rounded half-up to 1 decimal after summation.
+ * and calculates weighted criterion scores + final score.
  */
 export function calculateWeightedAssessment(
   stageCriteria: StageCriterion[],
@@ -73,23 +72,27 @@ export function calculateWeightedAssessment(
     );
   }
 
-  let rawSum = 0;
+  const finalScore = calculateWeightedScore(
+    stageCriteria.map((criterion) => ({
+      score: scoreByCriterionId.get(criterion.id)!,
+      weight: criterion.weight,
+      minimumScore: criterion.minimumScore,
+    }))
+  );
+
   const scores: AssessedCriterionScore[] = stageCriteria.map((criterion) => {
     const score = scoreByCriterionId.get(criterion.id)!;
-    const rawWeighted = (score * criterion.weight) / 5;
-    rawSum += rawWeighted;
-
     return {
       criterionId: criterion.id,
       score,
       criterionName: criterion.name,
       weight: criterion.weight,
-      weightedScore: roundHalfUpOneDecimal(rawWeighted),
+      weightedScore: roundHalfUpOneDecimal((score * criterion.weight) / 5),
     };
   });
 
   return {
-    finalScore: roundHalfUpOneDecimal(rawSum),
+    finalScore,
     scores,
   };
 }
