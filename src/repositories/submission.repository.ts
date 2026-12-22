@@ -1,21 +1,26 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { AppError } from "@/types/api";
 
-export async function findApplicationWithFirstStage(applicationId: string) {
+export async function findApplicationForSubmission(applicationId: string) {
   return prisma.application.findUnique({
     where: { id: applicationId },
     select: {
       id: true,
       candidateId: true,
       challengeId: true,
-      challenge: {
+      overallStatus: true,
+      activeStageId: true,
+      applicationStages: {
         select: {
-          stages: {
-            where: { stageNumber: 1 },
+          id: true,
+          stageId: true,
+          status: true,
+          submissions: {
+            orderBy: { attemptNo: "desc" },
             take: 1,
             select: {
-              id: true,
-              stageNumber: true,
+              attemptNo: true,
             },
           },
         },
@@ -24,59 +29,45 @@ export async function findApplicationWithFirstStage(applicationId: string) {
   });
 }
 
-export async function findSubmissionByApplicationAndStage(
-  applicationId: string,
-  stageId: string
-) {
-  return prisma.submission.findFirst({
-    where: {
-      applicationStage: {
-        applicationId,
-        stageId,
-      },
-    },
-    select: {
-      id: true,
-    },
-  });
-}
-
-export async function createSubmission(input: {
+export async function createStageSubmission(input: {
   applicationId: string;
+  applicationStageId: string;
   stageId: string;
   repositoryUrl: string;
   summary: string;
+  attemptNo: number;
 }) {
   return prisma.$transaction(async (tx) => {
-    const appStage = await tx.applicationStage.upsert({
+    const locked = await tx.applicationStage.updateMany({
       where: {
-        applicationId_stageId: {
-          applicationId: input.applicationId,
-          stageId: input.stageId,
-        },
+        id: input.applicationStageId,
+        status: "BELUM_KIRIM",
       },
-      update: {
+      data: {
         status: "MENUNGGU_PENILAIAN",
       },
-      create: {
-        applicationId: input.applicationId,
-        stageId: input.stageId,
-        status: "MENUNGGU_PENILAIAN",
-      },
-      select: { id: true },
     });
+
+    if (locked.count === 0) {
+      throw new AppError(
+        "ALREADY_SUBMITTED",
+        "Karya untuk tahap ini sudah dikirim.",
+        409
+      );
+    }
 
     const submission = await tx.submission.create({
       data: {
-        applicationStageId: appStage.id,
+        applicationStageId: input.applicationStageId,
         repositoryUrl: input.repositoryUrl,
         summary: input.summary,
-        attemptNo: 1,
+        attemptNo: input.attemptNo,
       },
       select: {
         id: true,
         repositoryUrl: true,
         summary: true,
+        attemptNo: true,
         submittedAt: true,
       },
     });

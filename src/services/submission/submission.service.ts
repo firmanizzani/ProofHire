@@ -1,9 +1,8 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import {
-  createSubmission,
-  findApplicationWithFirstStage,
-  findSubmissionByApplicationAndStage,
+  createStageSubmission,
+  findApplicationForSubmission,
 } from "@/repositories/submission.repository";
 import {
   AppError,
@@ -25,7 +24,7 @@ export async function submitWork(
     );
   }
 
-  const application = await findApplicationWithFirstStage(applicationId);
+  const application = await findApplicationForSubmission(applicationId);
   if (!application) {
     throw new AppError(
       "APPLICATION_NOT_FOUND",
@@ -42,20 +41,34 @@ export async function submitWork(
     );
   }
 
-  const firstStage = application.challenge.stages[0];
-  if (!firstStage) {
+  if (application.overallStatus !== "BERJALAN" || !application.activeStageId) {
+    throw new AppError(
+      "INVALID_APPLICATION_STATUS",
+      "Lamaran tidak dalam status BERJALAN.",
+      409
+    );
+  }
+
+  if (input.stageId && input.stageId !== application.activeStageId) {
+    throw new AppError(
+      "STAGE_NOT_ACTIVE",
+      "Pengiriman karya hanya diizinkan pada tahap aktif saat ini.",
+      409
+    );
+  }
+
+  const activeAppStage = application.applicationStages.find(
+    (s) => s.stageId === application.activeStageId
+  );
+  if (!activeAppStage) {
     throw new AppError(
       "STAGE_NOT_FOUND",
-      "Tahap tantangan belum tersedia.",
+      "Tahap aktif lamaran tidak ditemukan.",
       404
     );
   }
 
-  const existing = await findSubmissionByApplicationAndStage(
-    application.id,
-    firstStage.id
-  );
-  if (existing) {
+  if (activeAppStage.status !== "BELUM_KIRIM") {
     throw new AppError(
       "ALREADY_SUBMITTED",
       "Karya untuk tahap ini sudah dikirim.",
@@ -63,21 +76,29 @@ export async function submitWork(
     );
   }
 
+  const latestAttempt = activeAppStage.submissions[0]?.attemptNo ?? 0;
+  const nextAttemptNo = latestAttempt + 1;
+
   try {
-    const submission = await createSubmission({
+    const submission = await createStageSubmission({
       applicationId: application.id,
-      stageId: firstStage.id,
+      applicationStageId: activeAppStage.id,
+      stageId: activeAppStage.stageId,
       repositoryUrl: input.repositoryUrl,
       summary: input.summary,
+      attemptNo: nextAttemptNo,
     });
 
     return {
       id: submission.id,
+      submissionId: submission.id,
       applicationId: submission.applicationId,
       stageId: submission.stageId,
+      attemptNo: submission.attemptNo,
       repositoryUrl: submission.repositoryUrl,
       summary: submission.summary,
       submittedAt: submission.submittedAt.toISOString(),
+      stageStatus: "MENUNGGU_PENILAIAN",
       status: "SUBMITTED",
     };
   } catch (error) {
