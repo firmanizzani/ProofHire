@@ -28,9 +28,9 @@ export async function findSubmissionByApplicationAndStage(
   applicationId: string,
   stageId: string
 ) {
-  return prisma.submission.findUnique({
+  return prisma.submission.findFirst({
     where: {
-      applicationId_stageId: {
+      applicationStage: {
         applicationId,
         stageId,
       },
@@ -47,15 +47,44 @@ export async function createSubmission(input: {
   repositoryUrl: string;
   summary: string;
 }) {
-  return prisma.submission.create({
-    data: input,
-    select: {
-      id: true,
-      applicationId: true,
-      stageId: true,
-      repositoryUrl: true,
-      summary: true,
-      submittedAt: true,
-    },
+  return prisma.$transaction(async (tx) => {
+    const appStage = await tx.applicationStage.upsert({
+      where: {
+        applicationId_stageId: {
+          applicationId: input.applicationId,
+          stageId: input.stageId,
+        },
+      },
+      update: {
+        status: "MENUNGGU_PENILAIAN",
+      },
+      create: {
+        applicationId: input.applicationId,
+        stageId: input.stageId,
+        status: "MENUNGGU_PENILAIAN",
+      },
+      select: { id: true },
+    });
+
+    const submission = await tx.submission.create({
+      data: {
+        applicationStageId: appStage.id,
+        repositoryUrl: input.repositoryUrl,
+        summary: input.summary,
+        attemptNo: 1,
+      },
+      select: {
+        id: true,
+        repositoryUrl: true,
+        summary: true,
+        submittedAt: true,
+      },
+    });
+
+    return {
+      ...submission,
+      applicationId: input.applicationId,
+      stageId: input.stageId,
+    };
   });
 }

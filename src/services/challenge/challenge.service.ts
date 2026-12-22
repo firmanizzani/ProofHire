@@ -6,10 +6,12 @@ import { CreateChallengeInput } from "@/validations/challenge";
 type ApplicationStatus = "NOT_APPLIED" | "APPLIED" | "SUBMITTED" | "ASSESSED";
 
 function deriveStatus(app?: {
-  submissions: { assessment: { id: string } | null }[];
+  applicationStages: {
+    submissions: { assessment: { id: string } | null }[];
+  }[];
 }): ApplicationStatus {
   if (!app) return "NOT_APPLIED";
-  const sub = app.submissions[0];
+  const sub = app.applicationStages[0]?.submissions[0];
   if (!sub) return "APPLIED";
   return sub.assessment ? "ASSESSED" : "SUBMITTED";
 }
@@ -56,7 +58,9 @@ export const challengeService = {
     if (user.role === "RECRUITER") {
       const rows = await challengeRepository.listForRecruiter(user.id);
       return rows.map((c) => {
-        const submissions = c.applications.flatMap((a) => a.submissions);
+        const submissions = c.applications.flatMap((a) =>
+          a.applicationStages.flatMap((as) => as.submissions),
+        );
         return {
           id: c.id,
           title: c.title,
@@ -105,34 +109,36 @@ export const challengeService = {
           criteria: stage.criteria,
           totalWeight: stage.criteria.reduce((s, cr) => s + cr.weight, 0),
         },
-        submissions: stage.submissions.map((sub) => ({
-          id: sub.id,
-          applicationId: sub.applicationId,
-          stageId: sub.stageId,
-          repositoryUrl: sub.repositoryUrl,
-          summary: sub.summary,
-          submittedAt: sub.submittedAt,
-          candidate: sub.application.candidate,
-          assessmentStatus: sub.assessment ? "ASSESSED" : "PENDING",
-          assessment: sub.assessment
-            ? {
-                id: sub.assessment.id,
-                submissionId: sub.assessment.submissionId,
-                recruiterId: sub.assessment.recruiterId,
-                finalScore: Number(sub.assessment.finalScore),
-                scores: sub.assessment.scores.map((sc) => ({
-                  criterionId: sc.criterionId,
-                  score: sc.score,
-                  criterionName: sc.criterion.name,
-                  weight: sc.criterion.weight,
-                  weightedScore: Number(
-                    ((sc.score / 5) * sc.criterion.weight).toFixed(1),
-                  ),
-                })),
-                assessedAt: sub.assessment.assessedAt,
-              }
-            : null,
-        })),
+        submissions: stage.applicationStages.flatMap((as) =>
+          as.submissions.map((sub) => ({
+            id: sub.id,
+            applicationId: as.applicationId,
+            stageId: as.stageId,
+            repositoryUrl: sub.repositoryUrl,
+            summary: sub.summary,
+            submittedAt: sub.submittedAt,
+            candidate: as.application.candidate,
+            assessmentStatus: sub.assessment ? "ASSESSED" : "PENDING",
+            assessment: sub.assessment
+              ? {
+                  id: sub.assessment.id,
+                  submissionId: sub.assessment.submissionId,
+                  recruiterId: sub.assessment.recruiterId,
+                  finalScore: Number(sub.assessment.finalScore),
+                  scores: sub.assessment.scores.map((sc) => ({
+                    criterionId: sc.criterionId,
+                    score: sc.score,
+                    criterionName: sc.criterion.name,
+                    weight: sc.criterion.weight,
+                    weightedScore: Number(
+                      ((sc.score / 5) * sc.criterion.weight).toFixed(1),
+                    ),
+                  })),
+                  assessedAt: sub.assessment.assessedAt,
+                }
+              : null,
+          })),
+        ),
       };
     }
 
@@ -148,7 +154,8 @@ export const challengeService = {
       );
 
     const app = c.applications[0];
-    const sub = app?.submissions[0];
+    const appStage = app?.applicationStages[0];
+    const sub = appStage?.submissions[0];
     return {
       id: c.id,
       title: c.title,
@@ -164,8 +171,8 @@ export const challengeService = {
             submission: sub
               ? {
                   id: sub.id,
-                  applicationId: sub.applicationId,
-                  stageId: sub.stageId,
+                  applicationId: app.id,
+                  stageId: appStage.stageId,
                   repositoryUrl: sub.repositoryUrl,
                   summary: sub.summary,
                   submittedAt: sub.submittedAt,

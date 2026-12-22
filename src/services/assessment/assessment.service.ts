@@ -34,7 +34,7 @@ export async function assessSubmission(
     );
   }
 
-  if (submission.stage.challenge.recruiterId !== user.id) {
+  if (submission.applicationStage.stage.challenge.recruiterId !== user.id) {
     throw new AppError(
       "FORBIDDEN",
       "Anda tidak memiliki akses untuk menilai kiriman pada tantangan ini.",
@@ -50,16 +50,19 @@ export async function assessSubmission(
     );
   }
 
-  const calculated = calculateWeightedAssessment(
-    submission.stage.criteria,
-    input.scores
-  );
+  const stage = submission.applicationStage.stage;
+  const calculated = calculateWeightedAssessment(stage.criteria, input.scores);
+  const passed = calculated.finalScore >= Number(stage.passingThreshold);
 
   try {
     const assessment = await createAssessmentWithScores({
       submissionId: submission.id,
       recruiterId: user.id,
       finalScore: calculated.finalScore,
+      decision: passed ? "LULUS" : "GUGUR",
+      reason: passed
+        ? "Memenuhi syarat kelulusan tahap."
+        : "Belum memenuhi syarat kelulusan tahap.",
       scores: calculated.scores.map((item) => ({
         criterionId: item.criterionId,
         score: item.score,

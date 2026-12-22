@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
+import { Prisma, StageDecision } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export async function findSubmissionForAssessment(submissionId: string) {
@@ -7,25 +7,31 @@ export async function findSubmissionForAssessment(submissionId: string) {
     where: { id: submissionId },
     select: {
       id: true,
-      stageId: true,
       assessment: {
         select: {
           id: true,
         },
       },
-      stage: {
+      applicationStage: {
         select: {
           id: true,
-          challenge: {
-            select: {
-              recruiterId: true,
-            },
-          },
-          criteria: {
+          stageId: true,
+          stage: {
             select: {
               id: true,
-              name: true,
-              weight: true,
+              passingThreshold: true,
+              challenge: {
+                select: {
+                  recruiterId: true,
+                },
+              },
+              criteria: {
+                select: {
+                  id: true,
+                  name: true,
+                  weight: true,
+                },
+              },
             },
           },
         },
@@ -38,6 +44,8 @@ export async function createAssessmentWithScores(input: {
   submissionId: string;
   recruiterId: string;
   finalScore: number;
+  decision: StageDecision;
+  reason: string;
   scores: Array<{ criterionId: string; score: number }>;
 }) {
   return prisma.$transaction(async (tx) => {
@@ -46,6 +54,8 @@ export async function createAssessmentWithScores(input: {
         submissionId: input.submissionId,
         recruiterId: input.recruiterId,
         finalScore: new Prisma.Decimal(input.finalScore.toFixed(1)),
+        decision: input.decision,
+        reason: input.reason,
         scores: {
           create: input.scores.map((item) => ({
             criterionId: item.criterionId,
