@@ -13,6 +13,36 @@ enum Role {
   RECRUITER
 }
 
+enum ApplicationStatus {
+  BERJALAN
+  GUGUR
+  DITERIMA
+}
+
+enum ApplicationStageStatus {
+  BELUM_KIRIM
+  MENUNGGU_PENILAIAN
+  DINILAI
+}
+
+enum StageDecision {
+  LULUS
+  GUGUR
+}
+
+enum AuditActorType {
+  SYSTEM
+  RECRUITER
+}
+
+enum AuditAction {
+  APPLICATION_CREATED
+  STAGE_ADVANCED
+  APPLICATION_FAILED
+  APPLICATION_ACCEPTED
+  APPLICATION_REACTIVATED
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   name         String   @db.VarChar(100)
@@ -20,10 +50,12 @@ model User {
   passwordHash String   @map("password_hash") @db.VarChar(255)
   role         Role
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   challenges   Challenge[]   @relation("RecruiterChallenges")
   applications Application[] @relation("CandidateApplications")
   assessments  Assessment[]  @relation("RecruiterAssessments")
+  auditLogs    AuditLog[]    @relation("AuditActor")
 
   @@map("users")
 }
@@ -35,6 +67,7 @@ model Challenge {
   position    String   @db.VarChar(100)
   description String   @db.Text
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   recruiter    User          @relation("RecruiterChallenges", fields: [recruiterId], references: [id], onDelete: Restrict)
   stages       Stage[]
@@ -44,24 +77,31 @@ model Challenge {
 }
 
 model Stage {
-  id           String @id @default(uuid()) @db.Uuid
-  challengeId  String @map("challenge_id") @db.Uuid
-  stageNumber  Int    @map("stage_number") @db.Integer
-  instructions String @db.Text
+  id               String    @id @default(uuid()) @db.Uuid
+  challengeId      String    @map("challenge_id") @db.Uuid
+  stageNumber      Int       @map("stage_number") @db.Integer
+  name             String    @default("Tahap 1") @db.VarChar(150)
+  instructions     String    @db.Text
+  passingThreshold Decimal   @default(70.0) @map("passing_threshold") @db.Decimal(5, 2)
+  rubricLockedAt   DateTime? @map("rubric_locked_at") @db.Timestamptz()
 
-  challenge   Challenge    @relation(fields: [challengeId], references: [id], onDelete: Restrict)
-  criteria    Criterion[]
-  submissions Submission[]
+  challenge          Challenge          @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  criteria           Criterion[]
+  applicationStages  ApplicationStage[]
+  activeApplications Application[]      @relation("ActiveStageApplications")
+  auditLogsFrom      AuditLog[]         @relation("AuditFromStage")
+  auditLogsTo        AuditLog[]         @relation("AuditToStage")
 
   @@unique([challengeId, stageNumber])
   @@map("stages")
 }
 
 model Criterion {
-  id      String @id @default(uuid()) @db.Uuid
-  stageId String @map("stage_id") @db.Uuid
-  name    String @db.VarChar(150)
-  weight  Int    @db.Integer
+  id           String @id @default(uuid()) @db.Uuid
+  stageId      String @map("stage_id") @db.Uuid
+  name         String @db.VarChar(150)
+  weight       Int    @db.Integer
+  minimumScore Int    @default(1) @map("minimum_score") @db.Integer
 
   stage            Stage             @relation(fields: [stageId], references: [id], onDelete: Restrict)
   assessmentScores AssessmentScore[]
@@ -70,41 +110,65 @@ model Criterion {
 }
 
 model Application {
-  id          String   @id @default(uuid()) @db.Uuid
-  candidateId String   @map("candidate_id") @db.Uuid
-  challengeId String   @map("challenge_id") @db.Uuid
-  appliedAt   DateTime @default(now()) @map("applied_at") @db.Timestamptz()
+  id            String            @id @default(uuid()) @db.Uuid
+  candidateId   String            @map("candidate_id") @db.Uuid
+  challengeId   String            @map("challenge_id") @db.Uuid
+  activeStageId String?           @map("active_stage_id") @db.Uuid
+  overallStatus ApplicationStatus @default(BERJALAN) @map("overall_status")
+  appliedAt     DateTime          @default(now()) @map("applied_at") @db.Timestamptz()
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  candidate   User         @relation("CandidateApplications", fields: [candidateId], references: [id], onDelete: Restrict)
-  challenge   Challenge    @relation(fields: [challengeId], references: [id], onDelete: Restrict)
-  submissions Submission[]
+  candidate         User               @relation("CandidateApplications", fields: [candidateId], references: [id], onDelete: Restrict)
+  challenge         Challenge          @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  activeStage       Stage?             @relation("ActiveStageApplications", fields: [activeStageId], references: [id], onDelete: Restrict)
+  applicationStages ApplicationStage[]
+  auditLogs         AuditLog[]
 
   @@unique([candidateId, challengeId])
   @@map("applications")
 }
 
-model Submission {
-  id            String   @id @default(uuid()) @db.Uuid
-  applicationId String   @map("application_id") @db.Uuid
-  stageId       String   @map("stage_id") @db.Uuid
-  repositoryUrl String   @map("repository_url") @db.VarChar(2048)
-  summary       String   @db.Text
-  submittedAt   DateTime @default(now()) @map("submitted_at") @db.Timestamptz()
+model ApplicationStage {
+  id            String                 @id @default(uuid()) @db.Uuid
+  applicationId String                 @map("application_id") @db.Uuid
+  stageId       String                 @map("stage_id") @db.Uuid
+  status        ApplicationStageStatus @default(BELUM_KIRIM)
+  outcome       StageDecision?
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  stage       Stage       @relation(fields: [stageId], references: [id], onDelete: Restrict)
-  assessment  Assessment?
+  application Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  stage       Stage        @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  submissions Submission[]
 
   @@unique([applicationId, stageId])
+  @@map("application_stages")
+}
+
+model Submission {
+  id                 String   @id @default(uuid()) @db.Uuid
+  applicationStageId String   @map("application_stage_id") @db.Uuid
+  repositoryUrl      String   @map("repository_url") @db.VarChar(2048)
+  summary            String   @db.Text
+  attemptNo          Int      @default(1) @map("attempt_no") @db.Integer
+  submittedAt        DateTime @default(now()) @map("submitted_at") @db.Timestamptz()
+
+  applicationStage ApplicationStage @relation(fields: [applicationStageId], references: [id], onDelete: Restrict)
+  assessment       Assessment?
+  aiSummary        AISummary?
+
+  @@unique([applicationStageId, attemptNo])
   @@map("submissions")
 }
 
 model Assessment {
-  id           String   @id @default(uuid()) @db.Uuid
-  submissionId String   @unique @map("submission_id") @db.Uuid
-  recruiterId  String   @map("recruiter_id") @db.Uuid
-  finalScore   Decimal  @map("final_score") @db.Decimal(4, 1)
-  assessedAt   DateTime @default(now()) @map("assessed_at") @db.Timestamptz()
+  id           String        @id @default(uuid()) @db.Uuid
+  submissionId String        @unique @map("submission_id") @db.Uuid
+  recruiterId  String        @map("recruiter_id") @db.Uuid
+  finalScore   Decimal       @map("final_score") @db.Decimal(4, 1)
+  decision     StageDecision
+  reason       String        @db.Text
+  assessedAt   DateTime      @default(now()) @map("assessed_at") @db.Timestamptz()
 
   submission Submission        @relation(fields: [submissionId], references: [id], onDelete: Restrict)
   recruiter  User              @relation("RecruiterAssessments", fields: [recruiterId], references: [id], onDelete: Restrict)
@@ -124,4 +188,39 @@ model AssessmentScore {
 
   @@unique([assessmentId, criterionId])
   @@map("assessment_scores")
+}
+
+model AuditLog {
+  id           String             @id @default(uuid()) @db.Uuid
+  applicationId String            @map("application_id") @db.Uuid
+  actorId      String?            @map("actor_id") @db.Uuid
+  actorType    AuditActorType     @map("actor_type")
+  action       AuditAction
+  beforeStatus ApplicationStatus? @map("before_status")
+  afterStatus  ApplicationStatus  @map("after_status")
+  fromStageId  String?            @map("from_stage_id") @db.Uuid
+  toStageId    String?            @map("to_stage_id") @db.Uuid
+  reason       String             @db.Text
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  actor       User?       @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  fromStage   Stage?      @relation("AuditFromStage", fields: [fromStageId], references: [id], onDelete: Restrict)
+  toStage     Stage?      @relation("AuditToStage", fields: [toStageId], references: [id], onDelete: Restrict)
+
+  @@map("audit_logs")
+}
+
+model AISummary {
+  id                String   @id @default(uuid()) @db.Uuid
+  submissionId      String   @unique @map("submission_id") @db.Uuid
+  techStack         Json     @map("tech_stack")
+  claimedFeatures   Json     @map("claimed_features")
+  verificationItems Json     @map("verification_items")
+  generatedAt       DateTime @default(now()) @map("generated_at") @db.Timestamptz()
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+
+  @@map("ai_summaries")
 }

@@ -18,6 +18,7 @@ export const submitSubmissionParamsSchema = z.object({
 });
 
 export const submitSubmissionBodySchema = z.object({
+  stageId: uuidSchema.optional(),
   repositoryUrl: z
     .string()
     .trim()

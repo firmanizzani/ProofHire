@@ -18,6 +18,24 @@ export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
 
 export type UserRole = "CANDIDATE" | "RECRUITER";
 
+export type ApplicationStatusType = "BERJALAN" | "GUGUR" | "DITERIMA";
+
+export type ApplicationStageStatusType =
+  | "BELUM_KIRIM"
+  | "MENUNGGU_PENILAIAN"
+  | "DINILAI";
+
+export type StageDecisionType = "LULUS" | "GUGUR";
+
+export type AuditActorTypeValue = "SYSTEM" | "RECRUITER";
+
+export type AuditActionType =
+  | "APPLICATION_CREATED"
+  | "STAGE_ADVANCED"
+  | "APPLICATION_FAILED"
+  | "APPLICATION_ACCEPTED"
+  | "APPLICATION_REACTIVATED";
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -37,8 +55,12 @@ export type ApiErrorCode =
   | "SUBMISSION_NOT_FOUND"
   | "STAGE_NOT_FOUND"
   | "ALREADY_APPLIED"
+  | "DUPLICATE_APPLICATION"
   | "ALREADY_SUBMITTED"
   | "ALREADY_ASSESSED"
+  | "STAGE_NOT_ACTIVE"
+  | "INVALID_APPLICATION_STATUS"
+  | "RUBRIC_LOCKED"
   | "INCOMPLETE_SCORES"
   | "INVALID_CRITERIA"
   | "INTERNAL_SERVER_ERROR"
@@ -65,24 +87,32 @@ export class AppError extends Error {
 
 export interface ApplyChallengeResponseData {
   id: string;
+  applicationId: string;
   challengeId: string;
   candidateId: string;
+  overallStatus: ApplicationStatusType;
+  activeStageId: string;
+  stageStatus: ApplicationStageStatusType;
   status: "APPLIED";
   appliedAt: string;
 }
 
 export interface SubmitWorkInput {
+  stageId?: string;
   repositoryUrl: string;
   summary: string;
 }
 
 export interface SubmitWorkResponseData {
   id: string;
+  submissionId: string;
   applicationId: string;
   stageId: string;
+  attemptNo: number;
   repositoryUrl: string;
   summary: string;
   submittedAt: string;
+  stageStatus: "MENUNGGU_PENILAIAN";
   status: "SUBMITTED";
 }
 
@@ -105,9 +135,70 @@ export interface AssessedCriterionScore {
 
 export interface AssessSubmissionResponseData {
   id: string;
+  assessmentId: string;
   submissionId: string;
   recruiterId: string;
+  totalScore: number;
   finalScore: number;
+  passingThreshold: number;
+  decision: StageDecisionType;
+  reason: string;
+  overallStatus: ApplicationStatusType;
+  assessedStageStatus: "DINILAI";
+  nextStageId: string | null;
+  nextStageStatus: ApplicationStageStatusType | null;
   scores: AssessedCriterionScore[];
   assessedAt: string;
+}
+
+export interface QualitativeFeedbackItem {
+  dimension: string;
+  label: "Sangat Baik" | "Baik" | "Cukup" | "Kurang";
+}
+
+export interface StageProgressItem {
+  id: string;
+  stageNumber: number;
+  name: string;
+  instructions: string;
+  status: ApplicationStageStatusType;
+  outcome: StageDecisionType | null;
+  isLocked: boolean;
+  feedback?: QualitativeFeedbackItem[];
+}
+
+export interface ApplicationProgressResponseData {
+  applicationId: string;
+  challengeId: string;
+  challengeTitle: string;
+  overallStatus: ApplicationStatusType;
+  activeStageId: string | null;
+  currentStage: number;
+  totalStages: number;
+  stages: StageProgressItem[];
+}
+
+export interface AuditLogItem {
+  id: string;
+  applicationId: string;
+  actorId: string | null;
+  actorType: AuditActorTypeValue;
+  action: AuditActionType;
+  beforeStatus: ApplicationStatusType | null;
+  afterStatus: ApplicationStatusType;
+  fromStageId: string | null;
+  toStageId: string | null;
+  reason: string;
+  createdAt: string;
+}
+
+export interface ReactivateApplicationInput {
+  reason: string;
+}
+
+export interface ReactivateApplicationResponseData {
+  applicationId: string;
+  overallStatus: "BERJALAN";
+  activeStageId: string;
+  stageStatus: "BELUM_KIRIM";
 }

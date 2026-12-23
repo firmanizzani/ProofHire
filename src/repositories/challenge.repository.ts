@@ -40,9 +40,15 @@ export const challengeRepository = {
           take: 1,
           select: {
             id: true,
-            submissions: {
+            applicationStages: {
               take: 1,
-              select: { id: true, assessment: { select: { id: true } } },
+              select: {
+                submissions: {
+                  orderBy: { attemptNo: "desc" },
+                  take: 1,
+                  select: { id: true, assessment: { select: { id: true } } },
+                },
+              },
             },
           },
         },
@@ -61,8 +67,12 @@ export const challengeRepository = {
         applications: {
           select: {
             id: true,
-            submissions: {
-              select: { id: true, assessment: { select: { id: true } } },
+            applicationStages: {
+              select: {
+                submissions: {
+                  select: { id: true, assessment: { select: { id: true } } },
+                },
+              },
             },
           },
         },
@@ -89,16 +99,21 @@ export const challengeRepository = {
           select: {
             id: true,
             appliedAt: true,
-            submissions: {
+            applicationStages: {
               take: 1,
               select: {
-                id: true,
-                applicationId: true,
                 stageId: true,
-                repositoryUrl: true,
-                summary: true,
-                submittedAt: true,
-                assessment: { select: { id: true } },
+                submissions: {
+                  orderBy: { attemptNo: "desc" },
+                  take: 1,
+                  select: {
+                    id: true,
+                    repositoryUrl: true,
+                    summary: true,
+                    submittedAt: true,
+                    assessment: { select: { id: true } },
+                  },
+                },
               },
             },
           },
@@ -123,30 +138,34 @@ export const challengeRepository = {
             stageNumber: true,
             instructions: true,
             criteria: { select: { id: true, name: true, weight: true } },
-            submissions: {
-              orderBy: { submittedAt: "desc" },
+            applicationStages: {
               select: {
-                id: true,
                 applicationId: true,
                 stageId: true,
-                repositoryUrl: true,
-                summary: true,
-                submittedAt: true,
                 application: {
                   select: { candidate: { select: { id: true, name: true } } },
                 },
-                assessment: {
+                submissions: {
+                  orderBy: { submittedAt: "desc" },
                   select: {
                     id: true,
-                    submissionId: true,
-                    recruiterId: true,
-                    finalScore: true,
-                    assessedAt: true,
-                    scores: {
+                    repositoryUrl: true,
+                    summary: true,
+                    submittedAt: true,
+                    assessment: {
                       select: {
-                        criterionId: true,
-                        score: true,
-                        criterion: { select: { name: true, weight: true } },
+                        id: true,
+                        submissionId: true,
+                        recruiterId: true,
+                        finalScore: true,
+                        assessedAt: true,
+                        scores: {
+                          select: {
+                            criterionId: true,
+                            score: true,
+                            criterion: { select: { name: true, weight: true } },
+                          },
+                        },
                       },
                     },
                   },
