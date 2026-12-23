@@ -416,7 +416,7 @@ async function main() {
     await prisma.submission.create({
       data: {
         applicationStageId: as2.id,
-        repositoryUrl: "https://github.com/nadiaputri/proofhire-stage2",
+        repositoryUrl: "https://github.com/honojs/hono",
         summary: "Implementasi REST API tahap 2 menunggu review recruiter.",
         attemptNo: 1,
       },
@@ -611,7 +611,7 @@ async function main() {
     await prisma.submission.create({
       data: {
         applicationStageId: uAs2.id,
-        repositoryUrl: "https://github.com/cacabilla/api-gateway-stage2-v2",
+        repositoryUrl: "https://github.com/prisma/prisma-examples",
         summary: "Perbaikan pasca reaktivasi dengan unit test Vitest dan header Retry-After.",
         attemptNo: 2,
       },
@@ -1336,6 +1336,16 @@ async function main() {
       ],
     });
   }
+
+  // Sync legacy placeholder repo URLs on already-seeded demo submissions so AI Summary demo hits valid public READMEs
+  await prisma.submission.updateMany({
+    where: { repositoryUrl: "https://github.com/nadiaputri/proofhire-stage2" },
+    data: { repositoryUrl: "https://github.com/honojs/hono" },
+  });
+  await prisma.submission.updateMany({
+    where: { repositoryUrl: "https://github.com/cacabilla/api-gateway-stage2-v2" },
+    data: { repositoryUrl: "https://github.com/prisma/prisma-examples" },
+  });
 
   console.log("Seed completed:", {
     recruiters: [dimas.email, dian.email, uta.email],

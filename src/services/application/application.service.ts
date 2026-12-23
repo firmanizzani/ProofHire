@@ -91,6 +91,16 @@ export async function applyToChallenge(
         409
       );
     }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    ) {
+      throw new AppError(
+        "STAGE_NOT_FOUND",
+        "Susunan tahap tantangan baru saja berubah. Silakan coba lagi.",
+        409
+      );
+    }
     throw error;
   }
 }

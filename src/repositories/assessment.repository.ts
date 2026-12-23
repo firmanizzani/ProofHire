@@ -9,68 +9,79 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/types/api";
 import { createAuditLog } from "./audit.repository";
 
-export async function findSubmissionForAssessment(submissionId: string) {
-  return prisma.submission.findUnique({
-    where: { id: submissionId },
+const ASSESSMENT_TX_TIMEOUT_MS = 15_000;
+const ASSESSMENT_TX_MAX_WAIT_MS = 10_000;
+
+const submissionAssessmentSelect = {
+  id: true,
+  attemptNo: true,
+  assessment: {
     select: {
       id: true,
-      attemptNo: true,
-      assessment: {
+    },
+  },
+  applicationStage: {
+    select: {
+      id: true,
+      applicationId: true,
+      stageId: true,
+      status: true,
+      application: {
         select: {
           id: true,
-        },
-      },
-      applicationStage: {
-        select: {
-          id: true,
-          applicationId: true,
-          stageId: true,
-          status: true,
-          application: {
+          overallStatus: true,
+          activeStageId: true,
+          challengeId: true,
+          challenge: {
             select: {
-              id: true,
-              overallStatus: true,
-              activeStageId: true,
-              challengeId: true,
-              challenge: {
+              recruiterId: true,
+              stages: {
+                orderBy: { stageNumber: "asc" as const },
                 select: {
-                  recruiterId: true,
-                  stages: {
-                    orderBy: { stageNumber: "asc" },
-                    select: {
-                      id: true,
-                      stageNumber: true,
-                    },
-                  },
+                  id: true,
+                  stageNumber: true,
                 },
               },
             },
           },
-          stage: {
+        },
+      },
+      stage: {
+        select: {
+          id: true,
+          stageNumber: true,
+          name: true,
+          passingThreshold: true,
+          rubricLockedAt: true,
+          criteria: {
             select: {
               id: true,
-              stageNumber: true,
               name: true,
-              passingThreshold: true,
-              rubricLockedAt: true,
-              criteria: {
-                select: {
-                  id: true,
-                  name: true,
-                  weight: true,
-                  minimumScore: true,
-                },
-              },
+              weight: true,
+              minimumScore: true,
             },
           },
         },
       },
     },
+  },
+} as const;
+
+export type LockedSubmissionForAssessment = NonNullable<
+  Awaited<ReturnType<typeof fetchSubmissionWithTx>>
+>;
+
+async function fetchSubmissionWithTx(
+  tx: Prisma.TransactionClient,
+  submissionId: string
+) {
+  return tx.submission.findUnique({
+    where: { id: submissionId },
+    select: submissionAssessmentSelect,
   });
 }
 
-export async function saveAssessmentAndTransition(input: {
-  submissionId: string;
+export interface AssessmentTransitionPlan {
   applicationId: string;
   applicationStageId: string;
   stageId: string;
@@ -84,110 +95,168 @@ export async function saveAssessmentAndTransition(input: {
   auditAction: AuditAction;
   auditToStageId: string | null;
   scores: Array<{ criterionId: string; score: number }>;
-}) {
-  return prisma.$transaction(async (tx) => {
-    // Re-check stage & application state atomically inside transaction
-    const stageClaim = await tx.applicationStage.updateMany({
-      where: {
-        id: input.applicationStageId,
-        status: "MENUNGGU_PENILAIAN",
-        application: {
-          overallStatus: "BERJALAN",
-          activeStageId: input.stageId,
-        },
-      },
-      data: {
-        status: "DINILAI",
-        outcome: input.decision,
-      },
-    });
+}
 
-    if (stageClaim.count === 0) {
-      throw new AppError(
-        "INVALID_APPLICATION_STATUS",
-        "Status tahap atau lamaran tidak valid untuk penilaian.",
-        409
-      );
-    }
-
-    const assessment = await tx.assessment.create({
-      data: {
-        submissionId: input.submissionId,
-        recruiterId: input.recruiterId,
-        finalScore: new Prisma.Decimal(input.finalScore.toFixed(1)),
-        decision: input.decision,
-        reason: input.reason,
-        scores: {
-          create: input.scores.map((item) => ({
-            criterionId: item.criterionId,
-            score: item.score,
-          })),
-        },
-      },
-      select: {
-        id: true,
-        submissionId: true,
-        recruiterId: true,
-        finalScore: true,
-        decision: true,
-        reason: true,
-        assessedAt: true,
-      },
-    });
-
-    // Lock rubric on first saved assessment for this stage
-    await tx.stage.updateMany({
-      where: {
-        id: input.stageId,
-        rubricLockedAt: null,
-      },
-      data: {
-        rubricLockedAt: new Date(),
-      },
-    });
-
-    // Ensure next applicationStage row exists when advancing
-    if (input.nextStageId) {
-      await tx.applicationStage.upsert({
-        where: {
-          applicationId_stageId: {
-            applicationId: input.applicationId,
-            stageId: input.nextStageId,
+/**
+ * Mengunci baris stage tantangan (`ORDER BY "id" FOR UPDATE`) dan baris
+ * application lebih dulu agar perubahan rubrik via `PATCH /api/challenges/[id]`
+ * maupun penilaian ganda tidak terjadi di tengah perhitungan skor dan keputusan.
+ */
+export async function executeAssessmentWithLock<TResult>(
+  submissionId: string,
+  buildPlan: (lockedSubmission: LockedSubmissionForAssessment) => {
+    plan: AssessmentTransitionPlan;
+    result: TResult;
+  }
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const subRef = await tx.submission.findUnique({
+        where: { id: submissionId },
+        select: {
+          id: true,
+          applicationStage: {
+            select: {
+              applicationId: true,
+              application: {
+                select: {
+                  challengeId: true,
+                },
+              },
+            },
           },
         },
-        update: {
-          status: "BELUM_KIRIM",
-          outcome: null,
+      });
+
+      if (!subRef) {
+        throw new AppError(
+          "SUBMISSION_NOT_FOUND",
+          "Kiriman karya tidak ditemukan.",
+          404
+        );
+      }
+
+      const { applicationId, application } = subRef.applicationStage;
+
+      // Urutan kunci stages (ORDER BY id) -> applications mencegah deadlock terhadap challenge update
+      await tx.$queryRaw`SELECT "id" FROM "stages" WHERE "challenge_id" = ${application.challengeId}::uuid ORDER BY "id" FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "applications" WHERE "id" = ${applicationId}::uuid FOR UPDATE`;
+
+      const lockedSubmission = await fetchSubmissionWithTx(tx, submissionId);
+      if (!lockedSubmission) {
+        throw new AppError(
+          "SUBMISSION_NOT_FOUND",
+          "Kiriman karya tidak ditemukan.",
+          404
+        );
+      }
+
+      const { plan, result } = buildPlan(lockedSubmission);
+
+      const stageClaim = await tx.applicationStage.updateMany({
+        where: {
+          id: plan.applicationStageId,
+          status: "MENUNGGU_PENILAIAN",
+          application: {
+            overallStatus: "BERJALAN",
+            activeStageId: plan.stageId,
+          },
         },
-        create: {
-          applicationId: input.applicationId,
-          stageId: input.nextStageId,
-          status: "BELUM_KIRIM",
-          outcome: null,
+        data: {
+          status: "DINILAI",
+          outcome: plan.decision,
         },
       });
+
+      if (stageClaim.count === 0) {
+        throw new AppError(
+          "INVALID_APPLICATION_STATUS",
+          "Status tahap atau lamaran tidak valid untuk penilaian.",
+          409
+        );
+      }
+
+      const assessment = await tx.assessment.create({
+        data: {
+          submissionId,
+          recruiterId: plan.recruiterId,
+          finalScore: new Prisma.Decimal(plan.finalScore.toFixed(1)),
+          decision: plan.decision,
+          reason: plan.reason,
+          scores: {
+            create: plan.scores.map((item) => ({
+              criterionId: item.criterionId,
+              score: item.score,
+            })),
+          },
+        },
+        select: {
+          id: true,
+          submissionId: true,
+          recruiterId: true,
+          finalScore: true,
+          decision: true,
+          reason: true,
+          assessedAt: true,
+        },
+      });
+
+      await tx.stage.updateMany({
+        where: {
+          id: plan.stageId,
+          rubricLockedAt: null,
+        },
+        data: {
+          rubricLockedAt: new Date(),
+        },
+      });
+
+      if (plan.nextStageId) {
+        await tx.applicationStage.upsert({
+          where: {
+            applicationId_stageId: {
+              applicationId: plan.applicationId,
+              stageId: plan.nextStageId,
+            },
+          },
+          update: {
+            status: "BELUM_KIRIM",
+            outcome: null,
+          },
+          create: {
+            applicationId: plan.applicationId,
+            stageId: plan.nextStageId,
+            status: "BELUM_KIRIM",
+            outcome: null,
+          },
+        });
+      }
+
+      await tx.application.update({
+        where: { id: plan.applicationId },
+        data: {
+          overallStatus: plan.nextOverallStatus,
+          activeStageId: plan.nextActiveStageId,
+        },
+      });
+
+      await createAuditLog(tx, {
+        applicationId: plan.applicationId,
+        actorId: plan.recruiterId,
+        actorType: "SYSTEM",
+        action: plan.auditAction,
+        beforeStatus: "BERJALAN",
+        afterStatus: plan.nextOverallStatus,
+        fromStageId: plan.stageId,
+        toStageId: plan.auditToStageId,
+        reason: plan.reason,
+      });
+
+      return { assessment, result };
+    },
+    {
+      timeout: ASSESSMENT_TX_TIMEOUT_MS,
+      maxWait: ASSESSMENT_TX_MAX_WAIT_MS,
     }
-
-    await tx.application.update({
-      where: { id: input.applicationId },
-      data: {
-        overallStatus: input.nextOverallStatus,
-        activeStageId: input.nextActiveStageId,
-      },
-    });
-
-    await createAuditLog(tx, {
-      applicationId: input.applicationId,
-      actorId: input.recruiterId,
-      actorType: "SYSTEM",
-      action: input.auditAction,
-      beforeStatus: "BERJALAN",
-      afterStatus: input.nextOverallStatus,
-      fromStageId: input.stageId,
-      toStageId: input.auditToStageId,
-      reason: input.reason,
-    });
-
-    return assessment;
-  });
+  );
 }
