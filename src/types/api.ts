@@ -61,6 +61,10 @@ export type ApiErrorCode =
   | "STAGE_NOT_ACTIVE"
   | "INVALID_APPLICATION_STATUS"
   | "RUBRIC_LOCKED"
+  | "STAGE_ORDER_LOCKED"
+  | "INVALID_STAGE_ORDER"
+  | "INVALID_TOTAL_WEIGHT"
+  | "AI_UNAVAILABLE"
   | "INCOMPLETE_SCORES"
   | "INVALID_CRITERIA"
   | "INTERNAL_SERVER_ERROR"
@@ -201,4 +205,30 @@ export interface ReactivateApplicationResponseData {
   overallStatus: "BERJALAN";
   activeStageId: string;
   stageStatus: "BELUM_KIRIM";
+}
+
+export interface AiSummaryAvailable {
+  status: "AVAILABLE";
+  techStack: string[];
+  claimedFeatures: string[];
+  verificationItems: string[];
+  generatedAt: string;
+}
+
+export interface AiSummaryNotGenerated {
+  status: "NOT_GENERATED";
+  originalSummary: string;
+}
+
+export type AiSummaryUnavailableReason =
+  | "INVALID_REPOSITORY_URL"
+  | "README_NOT_FOUND"
+  | "README_FETCH_FAILED"
+  | "AI_FAILED";
+
+export interface AiSummaryUnavailable {
+  status: "UNAVAILABLE";
+  reason: AiSummaryUnavailableReason;
+  originalSummary: string;
+  canRetry: boolean;
 }
