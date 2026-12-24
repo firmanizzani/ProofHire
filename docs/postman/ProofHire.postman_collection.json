@@ -1,0 +1,489 @@
+{
+  "info": {
+    "_postman_id": "7d1a4b9e-2d13-4c88-8c2e-5f4c8d11a201",
+    "name": "ProofHire API Collection (Milestone 2)",
+    "description": "Koleksi REST API ProofHire Milestone 2 (Auth, Multi-Stage Challenge, Application, Submission, Weighted Assessment, Progress Tracker, Audit Log, Reactivation, dan AI Summary). Gunakan cookie sesi otomatis di Postman; jangan simpan secret/token pada koleksi ini.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "recruiterEmail", "value": "dimas@gmail.com", "type": "string" },
+    { "key": "candidateEmail", "value": "sinta@gmail.com", "type": "string" },
+    { "key": "demoPassword", "value": "proofhire", "type": "string" },
+    { "key": "challengeId", "value": "", "type": "string" },
+    { "key": "stage1Id", "value": "", "type": "string" },
+    { "key": "stage2Id", "value": "", "type": "string" },
+    { "key": "criterion1Id", "value": "", "type": "string" },
+    { "key": "criterion2Id", "value": "", "type": "string" },
+    { "key": "applicationId", "value": "", "type": "string" },
+    { "key": "submissionId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Kandidat\",\n  \"email\": \"demo-kandidat@example.com\",\n  \"password\": \"{{demoPassword}}\",\n  \"role\": \"CANDIDATE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Login Recruiter",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{recruiterEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Candidate",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{candidateEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Challenges (Multi-Stage)",
+      "item": [
+        {
+          "name": "Create Multi-Stage Challenge (Recruiter)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data) {",
+                  "  pm.collectionVariables.set('challengeId', json.data.id);",
+                  "  if (json.data.stages && json.data.stages.length > 0) {",
+                  "    pm.collectionVariables.set('stage1Id', json.data.stages[0].id);",
+                  "    if (json.data.stages[0].criteria && json.data.stages[0].criteria.length >= 2) {",
+                  "      pm.collectionVariables.set('criterion1Id', json.data.stages[0].criteria[0].id);",
+                  "      pm.collectionVariables.set('criterion2Id', json.data.stages[0].criteria[1].id);",
+                  "    }",
+                  "  }",
+                  "  if (json.data.stages && json.data.stages.length > 1) {",
+                  "    pm.collectionVariables.set('stage2Id', json.data.stages[1].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"REST API Layanan Antrean Klinik M2\",\n  \"position\": \"Backend Engineer\",\n  \"description\": \"Seleksi backend multi-tahap dengan desain API dan implementasi transaksi Prisma.\",\n  \"stages\": [\n    {\n      \"name\": \"Tahap 1: Desain Arsitektur\",\n      \"order\": 1,\n      \"instructions\": \"Susun ERD dan kontrak REST API pada README repository GitHub.\",\n      \"passingThreshold\": 70,\n      \"criteria\": [\n        { \"name\": \"Desain API\", \"weight\": 60, \"minimumScore\": 3 },\n        { \"name\": \"Skema Database\", \"weight\": 40, \"minimumScore\": 3 }\n      ]\n    },\n    {\n      \"name\": \"Tahap 2: Implementasi Teknis\",\n      \"order\": 2,\n      \"instructions\": \"Implementasikan endpoint beserta validasi dan unit test.\",\n      \"passingThreshold\": 80,\n      \"criteria\": [\n        { \"name\": \"Fungsionalitas\", \"weight\": 60, \"minimumScore\": 3 },\n        { \"name\": \"Pengujian\", \"weight\": 40, \"minimumScore\": 3 }\n      ]\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/challenges"
+          }
+        },
+        {
+          "name": "List Challenges (Role-based)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && Array.isArray(json.data) && json.data.length > 0 && !pm.collectionVariables.get('challengeId')) {",
+                  "  pm.collectionVariables.set('challengeId', json.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/challenges"
+          }
+        },
+        {
+          "name": "Get Challenge Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && Array.isArray(json.data.stages) && json.data.stages.length > 0) {",
+                  "  const s1 = json.data.stages[0];",
+                  "  pm.collectionVariables.set('stage1Id', s1.id);",
+                  "  if (s1.criteria && s1.criteria.length >= 2) {",
+                  "    pm.collectionVariables.set('criterion1Id', s1.criteria[0].id);",
+                  "    pm.collectionVariables.set('criterion2Id', s1.criteria[1].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/challenges/{{challengeId}}"
+          }
+        },
+        {
+          "name": "Update Challenge (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stages\": [\n    {\n      \"id\": \"{{stage1Id}}\",\n      \"name\": \"Tahap 1: Desain Arsitektur (Diperbarui)\",\n      \"passingThreshold\": 75\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/challenges/{{challengeId}}"
+          }
+        },
+        {
+          "name": "List Challenge Submissions Per Stage (Recruiter)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && Array.isArray(json.data.stages)) {",
+                  "  for (const st of json.data.stages) {",
+                  "    if (st.submissions && st.submissions.length > 0) {",
+                  "      pm.collectionVariables.set('submissionId', st.submissions[0].id);",
+                  "      pm.collectionVariables.set('applicationId', st.submissions[0].applicationId);",
+                  "      break;",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/{{challengeId}}/submissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "challenges", "{{challengeId}}", "submissions"],
+              "query": [
+                { "key": "stageId", "value": "{{stage1Id}}", "disabled": true }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Applications & Submissions (Candidate)",
+      "item": [
+        {
+          "name": "Apply to Challenge (Candidate)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && json.data.applicationId) {",
+                  "  pm.collectionVariables.set('applicationId', json.data.applicationId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/challenges/{{challengeId}}/apply"
+          }
+        },
+        {
+          "name": "List Candidate Applications",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications"
+          }
+        },
+        {
+          "name": "Submit Work on Active Stage (Candidate)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && json.data.submissionId) {",
+                  "  pm.collectionVariables.set('submissionId', json.data.submissionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stageId\": \"{{stage1Id}}\",\n  \"repositoryUrl\": \"https://github.com/honojs/hono\",\n  \"summary\": \"Implementasi REST API tahap aktif beserta dokumentasi endpoint.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "Get Candidate Progress Tracker",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/progress"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Assessment & AI Summary (Recruiter)",
+      "item": [
+        {
+          "name": "Get Submission Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/submissions/{{submissionId}}"
+          }
+        },
+        {
+          "name": "Get Cached AI Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/submissions/{{submissionId}}/ai-summary"
+          }
+        },
+        {
+          "name": "Generate AI Summary",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"regenerate\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/submissions/{{submissionId}}/ai-summary"
+          }
+        },
+        {
+          "name": "Regenerate AI Summary",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"regenerate\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/submissions/{{submissionId}}/ai-summary"
+          }
+        },
+        {
+          "name": "Assess Submission",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scores\": [\n    { \"criterionId\": \"{{criterion1Id}}\", \"score\": 4 },\n    { \"criterionId\": \"{{criterion2Id}}\", \"score\": 4 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/submissions/{{submissionId}}/assess"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Application Result, Audit Log & Reactivation",
+      "item": [
+        {
+          "name": "Get Application Detail (Role-based)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Get Application Audit Logs (Recruiter)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/audit-logs"
+          }
+        },
+        {
+          "name": "Reactivate Failed Application (Recruiter)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Kesempatan perbaikan unit test dan error handling sesuai catatan review.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/reactivate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Negative & Security Cases (TC-04, TC-05, TC-09, TC-11, TC-12)",
+      "item": [
+        {
+          "name": "TC-04 Submit to Inactive Stage (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejects inactive stage with 409', () => {",
+                  "  pm.expect(pm.response.code).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stageId\": \"{{stage2Id}}\",\n  \"repositoryUrl\": \"https://github.com/honojs/hono\",\n  \"summary\": \"Percobaan kirim ke tahap yang belum aktif.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "TC-05 Edit Locked Rubric (409 RUBRIC_LOCKED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejects locked rubric mutation with 409', () => {",
+                  "  pm.expect(pm.response.code).to.eql(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('RUBRIC_LOCKED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stages\": [\n    {\n      \"id\": \"{{stage1Id}}\",\n      \"passingThreshold\": 95\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/challenges/{{challengeId}}"
+          }
+        },
+        {
+          "name": "TC-09 Reactivate Without Reason (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejects empty reason with 400', () => {",
+                  "  pm.expect(pm.response.code).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/reactivate"
+          }
+        },
+        {
+          "name": "TC-11 Cross-Role Audit Access (Run as Candidate -> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejects candidate reading audit logs with 403', () => {",
+                  "  pm.expect(pm.response.code).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/audit-logs"
+          }
+        },
+        {
+          "name": "TC-12 Progress Tracker Hides Raw Scores (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Candidate progress excludes raw scores/weights/thresholds', () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "  const text = pm.response.text();",
+                  "  pm.expect(text).to.not.include('passingThreshold');",
+                  "  pm.expect(text).to.not.include('minimumScore');",
+                  "  pm.expect(text).to.not.include('finalScore');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/progress"
+          }
+        }
+      ]
+    }
+  ]
+}
