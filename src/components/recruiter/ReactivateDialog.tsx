@@ -97,14 +97,14 @@ export function ReactivateDialog({
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="rounded-[6px] border-2 border-ink bg-card px-5 py-2 text-sm font-semibold text-grass-dark shadow-[3px_3px_0px_#2b2a27] transition-all hover:bg-cream/50 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 cursor-pointer"
+              className="rounded-full border-[1.5px] border-grass bg-card px-5 py-2 text-sm font-semibold text-grass-dark transition-colors hover:bg-cream/50 disabled:opacity-60 cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-[6px] border-2 border-ink bg-grass px-5 py-2 text-sm font-semibold text-surface shadow-[3px_3px_0px_#2b2a27] transition-all hover:bg-grass-dark active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 cursor-pointer"
+              className="rounded-full bg-grass px-5 py-2 text-sm font-semibold text-surface shadow-[0px_3px_0px_#4c8a3f] transition-all hover:bg-grass-dark active:translate-y-[1px] disabled:opacity-60 cursor-pointer"
             >
               {isSaving ? "Menyimpan..." : "Aktifkan kembali"}
             </button>

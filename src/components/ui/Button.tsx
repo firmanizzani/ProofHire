@@ -25,15 +25,15 @@ export function Button({
   const isDisabled = disabled || isLoading;
 
   const baseStyles =
-    "inline-flex items-center justify-center gap-2 rounded-[6px] border-2 border-ink px-6 py-3 text-[15px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grass-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grass-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
   const variantStyles: Record<ButtonVariant, string> = {
     primary:
-      "bg-grass text-surface shadow-[3px_3px_0px_#2b2a27] hover:bg-grass-dark active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:hover:bg-grass disabled:active:translate-y-0",
+      "bg-grass text-surface shadow-[0px_4px_0px_#4c8a3f] hover:bg-grass-dark active:translate-y-[2px] active:shadow-[0px_2px_0px_#4c8a3f] disabled:hover:bg-grass disabled:active:translate-y-0",
     secondary:
-      "bg-card text-ink shadow-[3px_3px_0px_#2b2a27] hover:bg-cream/60 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+      "bg-card text-grass-dark border-[1.5px] border-grass hover:bg-cream/50 active:bg-cream",
     ghost:
-      "border-transparent bg-transparent text-ink hover:bg-cream/60 px-4 py-2 text-sm",
+      "bg-transparent text-ink hover:bg-cream/60 px-4 py-2 text-sm",
   };
 
   return (
