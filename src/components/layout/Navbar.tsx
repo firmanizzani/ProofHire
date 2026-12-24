@@ -59,7 +59,7 @@ export function Navbar({ user }: NavbarProps) {
     <header className="mx-auto w-full max-w-[1360px] px-4 pt-6 sm:px-10">
       <nav
         aria-label="Navigasi utama"
-        className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] border border-border bg-card px-5 py-3.5 sm:px-7"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border-2 border-ink bg-card px-5 py-3.5 shadow-[4px_4px_0px_#2b2a27] sm:px-7"
       >
         <div className="flex flex-wrap items-center gap-4 sm:gap-8">
           <Link
@@ -75,15 +75,18 @@ export function Navbar({ user }: NavbarProps) {
 
           <div className="flex items-center gap-2">
             {navItems.map((item) => {
-              const isActive = pathname.startsWith(item.href);
+              const isActive =
+                pathname.startsWith(item.href) ||
+                (item.href === "/recruiter/assessments" &&
+                  pathname.startsWith("/recruiter/applications"));
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                  className={`rounded-[6px] border-2 border-ink px-4 py-1.5 text-sm font-semibold shadow-[3px_3px_0px_#2b2a27] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
                     isActive
-                      ? "bg-cream text-ink border border-border"
-                      : "text-muted hover:bg-cream/50 hover:text-ink"
+                      ? "bg-cream text-ink"
+                      : "bg-card text-muted hover:bg-cream/60 hover:text-ink"
                   }`}
                 >
                   {item.label}
@@ -98,9 +101,9 @@ export function Navbar({ user }: NavbarProps) {
             type="button"
             onClick={() => setDropdownOpen((prev) => !prev)}
             aria-expanded={dropdownOpen}
-            className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-cream/60 cursor-pointer"
+            className="inline-flex items-center gap-2.5 rounded-[6px] border-2 border-ink bg-surface px-3 py-1.5 text-sm font-semibold text-ink shadow-[3px_3px_0px_#2b2a27] transition-all hover:bg-cream/60 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-grass text-xs font-bold text-surface">
+            <span className="flex h-7 w-7 items-center justify-center rounded-[4px] border border-ink bg-grass text-xs font-bold text-surface">
               {initial}
             </span>
             <span>
@@ -124,7 +127,7 @@ export function Navbar({ user }: NavbarProps) {
           </button>
 
           {dropdownOpen && (
-            <div className="absolute right-0 top-full z-30 mt-2 w-72 rounded-[24px] border border-border bg-card p-5 shadow-lg">
+            <div className="absolute right-0 top-full z-30 mt-2 w-72 rounded-[6px] border-2 border-ink bg-card p-5 shadow-[4px_4px_0px_#2b2a27]">
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cream font-display text-xl font-bold text-ink">
                   {initial}

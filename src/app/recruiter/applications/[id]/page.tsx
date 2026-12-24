@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { m2RecruiterApi } from "@/lib/m2-api";
 import type { ApplicationSummaryDetail } from "@/types/recruiter-m2";
-import { RecruiterNavbar } from "@/components/layout/RecruiterNavbar";
-import { FixedGrassDirtStrip } from "@/components/ui/FixedGrassDirtStrip";
 import { ReactivateDialog } from "@/components/recruiter/ReactivateDialog";
 
 function formatDate(iso: string) {
@@ -97,11 +95,7 @@ export default function ApplicationSummaryPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-sky">
-      <RecruiterNavbar />
-
-      <main className="relative z-10 mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 sm:px-10">
-        <div className="rounded-[32px] border border-border bg-surface p-6 sm:p-10">
+    <div data-surface="soft">
           <Link
             href="/recruiter/assessments"
             className="inline-flex text-xs font-semibold text-grass-dark hover:underline"
@@ -325,10 +319,6 @@ export default function ApplicationSummaryPage() {
               </div>
             </>
           )}
-        </div>
-      </main>
-
-      <FixedGrassDirtStrip />
 
       {detail && (
         <ReactivateDialog

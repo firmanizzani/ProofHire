@@ -4,8 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { m2RecruiterApi } from "@/lib/m2-api";
 import type { RecruiterChallengeItem, StageSubmissionItem } from "@/types/recruiter-m2";
-import { RecruiterNavbar } from "@/components/layout/RecruiterNavbar";
-import { FixedGrassDirtStrip } from "@/components/ui/FixedGrassDirtStrip";
 import { AiSummaryPanel } from "@/components/recruiter/AiSummaryPanel";
 
 export default function RecruiterAssessmentsPage() {
@@ -218,11 +216,7 @@ export default function RecruiterAssessmentsPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-sky">
-      <RecruiterNavbar />
-
-      <main className="relative z-10 mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 sm:px-10">
-        <div className="rounded-[32px] border border-border bg-surface p-6 sm:p-10">
+    <div data-surface="soft">
           <p className="text-xs font-bold uppercase tracking-wider text-muted">
             PENILAIAN KARYA
           </p>
@@ -513,10 +507,6 @@ export default function RecruiterAssessmentsPage() {
               </section>
             </div>
           )}
-        </div>
-      </main>
-
-      <FixedGrassDirtStrip />
     </div>
   );
 }
