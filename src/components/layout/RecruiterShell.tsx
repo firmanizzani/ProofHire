@@ -124,7 +124,7 @@ export function RecruiterShell({ children }: RecruiterShellProps) {
   return (
     <ShellFrame>
       <Navbar user={user} />
-      <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 sm:px-10">
+      <main className="relative z-10 mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 sm:px-10">
         <div className="rounded-[32px] border border-border bg-card p-6 has-data-[surface=soft]:bg-surface sm:p-10">
           {children}
         </div>

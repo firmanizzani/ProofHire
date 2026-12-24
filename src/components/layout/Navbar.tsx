@@ -56,7 +56,7 @@ export function Navbar({ user }: NavbarProps) {
   }
 
   return (
-    <header className="mx-auto w-full max-w-[1360px] px-4 pt-6 sm:px-10">
+    <header className="sticky top-0 z-40 mx-auto w-full max-w-[1360px] px-4 pt-4 sm:px-10 sm:pt-6">
       <nav
         aria-label="Navigasi utama"
         className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] border border-border bg-card px-5 py-3.5 sm:px-7"
@@ -75,7 +75,10 @@ export function Navbar({ user }: NavbarProps) {
 
           <div className="flex items-center gap-2">
             {navItems.map((item) => {
-              const isActive = pathname.startsWith(item.href);
+              const isActive =
+                pathname.startsWith(item.href) ||
+                (item.href === "/recruiter/assessments" &&
+                  pathname.startsWith("/recruiter/applications"));
               return (
                 <Link
                   key={item.href}

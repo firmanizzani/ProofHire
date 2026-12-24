@@ -2,9 +2,12 @@ import React from "react";
 
 export function GrassDirtStrip() {
   return (
-    <div aria-hidden="true" className="mt-auto w-full select-none">
-      <div className="h-4 w-full bg-grass" />
-      <div className="h-10 w-full bg-dirt" />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-0 w-full select-none"
+    >
+      <div className="h-6 w-full bg-grass" />
+      <div className="h-28 w-full bg-dirt" />
     </div>
   );
 }

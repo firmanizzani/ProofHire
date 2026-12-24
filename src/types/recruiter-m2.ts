@@ -3,42 +3,54 @@ export type StageProgressStatus =
   | "BELUM_KIRIM"
   | "MENUNGGU_PENILAIAN"
   | "DINILAI";
-export type StageDecision = "LOLOS" | "GUGUR";
+export type StageDecision = "LULUS" | "GUGUR";
 
 export interface RubricCriterion {
   id: string;
   name: string;
   weight: number;
-  minScore: number;
+  minimumScore: number;
 }
 
 export interface AiSummaryData {
-  status: "IDLE" | "READY" | "FALLBACK";
-  stack: string[];
+  status: "NOT_GENERATED" | "AVAILABLE" | "UNAVAILABLE";
+  techStack: string[];
   claimedFeatures: string[];
-  itemsToVerify: string[];
-  fallbackReason?: string;
-  rawText?: string;
+  verificationItems: string[];
+  originalSummary?: string;
+  reason?: string;
+  canRetry?: boolean;
   generatedAt?: string;
+}
+
+export interface SubmissionAssessment {
+  id?: string;
+  finalScore: number;
+  decision: StageDecision;
+  reason: string;
+  assessedAt?: string;
+  scores: {
+    criterionId: string;
+    score: number;
+    criterionName?: string;
+    weight?: number;
+    minimumScore?: number;
+  }[];
 }
 
 export interface StageSubmissionItem {
   submissionId: string;
   applicationId: string;
+  attemptNo: number;
   candidateName: string;
   candidateEmail: string;
   repositoryUrl: string;
   summary: string;
-  readmeExcerpt: string;
   submittedAt: string;
   stageStatus: StageProgressStatus;
+  overallStatus?: ApplicationStatus;
   aiSummary: AiSummaryData;
-  assessment: {
-    finalScore: number;
-    decision: StageDecision;
-    feedback: string;
-    scores: { criterionId: string; score: number }[];
-  } | null;
+  assessment: SubmissionAssessment | null;
 }
 
 export interface RecruiterStage {
@@ -50,6 +62,12 @@ export interface RecruiterStage {
   submissions: StageSubmissionItem[];
 }
 
+export interface ChallengeListItem {
+  id: string;
+  title: string;
+  position: string;
+}
+
 export interface RecruiterChallengeItem {
   id: string;
   title: string;
@@ -57,30 +75,47 @@ export interface RecruiterChallengeItem {
   stages: RecruiterStage[];
 }
 
+export interface StageSubmissionHistoryItem {
+  id: string;
+  attemptNo: number;
+  repositoryUrl: string;
+  summary: string;
+  submittedAt: string;
+  assessment: {
+    id: string;
+    finalScore: number;
+    decision: StageDecision;
+    reason: string;
+    assessedAt: string;
+    scores: {
+      criterionId: string;
+      criterionName: string;
+      weight: number;
+      minimumScore: number;
+      score: number;
+    }[];
+  } | null;
+}
+
 export interface StageResultItem {
   stageId: string;
   stageNumber: number;
   stageName: string;
   status: StageProgressStatus;
-  finalScore: number | null;
+  outcome: StageDecision | null;
   passingThreshold: number;
-  decision: StageDecision | null;
-  feedback: string | null;
-  criteriaScores: {
-    criterionName: string;
-    weight: number;
-    minScore: number;
-    score: number;
-  }[];
+  submissions: StageSubmissionHistoryItem[];
 }
 
 export interface AuditLogItem {
   id: string;
-  actorName: string;
-  actorType: "RECRUITER" | "SISTEM";
+  actorId: string | null;
+  actorType: "SYSTEM" | "RECRUITER";
   action: string;
-  statusBefore: ApplicationStatus | null;
-  statusAfter: ApplicationStatus;
+  beforeStatus: ApplicationStatus | null;
+  afterStatus: ApplicationStatus;
+  fromStageId: string | null;
+  toStageId: string | null;
   stageFrom: string | null;
   stageTo: string | null;
   reason: string | null;
@@ -93,7 +128,8 @@ export interface ApplicationSummaryDetail {
   candidateEmail: string;
   challengeTitle: string;
   position: string;
-  status: ApplicationStatus;
+  overallStatus: ApplicationStatus;
+  activeStageId: string | null;
   activeStageName: string;
   stages: StageResultItem[];
   auditLogs: AuditLogItem[];
