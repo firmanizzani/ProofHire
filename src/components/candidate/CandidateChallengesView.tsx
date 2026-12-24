@@ -1,18 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ApiClientError, authApi, candidateApi } from "@/lib/api-client";
+import { ApiClientError, authApi } from "@/lib/api-client";
+import { candidateChallengeApi } from "@/lib/candidate-api";
 import type { User } from "@/types/auth";
-import type {
-  CandidateChallengeDetail,
-  CandidateChallengeListItem,
-} from "@/types/challenge";
+import type { CandidateListItem } from "@/types/candidate";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Chip } from "@/components/ui/Chip";
 import { GrassDirtStrip } from "@/components/ui/GrassDirtStrip";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { AuthGuardCard } from "@/components/layout/AuthGuardCard";
 import { Navbar } from "@/components/layout/Navbar";
 import { ChallengeCard } from "@/components/candidate/ChallengeCard";
@@ -29,16 +27,12 @@ export function CandidateChallengesView({
 }: CandidateChallengesViewProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [challenges, setChallenges] = useState<CandidateChallengeListItem[]>([]);
+  const [challenges, setChallenges] = useState<CandidateListItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialChallengeId ?? null
   );
-  const [selectedDetail, setSelectedDetail] =
-    useState<CandidateChallengeDetail | null>(null);
   const [isLoadingList, setIsLoadingList] = useState(true);
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -62,7 +56,7 @@ export function CandidateChallengesView({
           return;
         }
 
-        const list = await candidateApi.listChallenges();
+        const list = await candidateChallengeApi.list();
         if (!active) return;
         setChallenges(list);
 
@@ -94,53 +88,13 @@ export function CandidateChallengesView({
     };
   }, [initialChallengeId, singleMode]);
 
-  useEffect(() => {
-    if (!user || user.role !== "CANDIDATE" || !selectedId) {
-      return;
-    }
-
-    let active = true;
-    async function loadDetail(id: string) {
-      setIsLoadingDetail(true);
-      setDetailError(null);
-      try {
-        const detail = await candidateApi.getChallenge(id);
-        if (!active) return;
-        setSelectedDetail(detail);
-      } catch (error) {
-        if (!active) return;
-        if (error instanceof ApiClientError) {
-          setDetailError(error.message);
-        } else {
-          setDetailError("Gagal memuat detail tantangan.");
-        }
-        setSelectedDetail(null);
-      } finally {
-        if (active) {
-          setIsLoadingDetail(false);
-        }
-      }
-    }
-
-    loadDetail(selectedId);
-    return () => {
-      active = false;
-    };
-  }, [user, selectedId]);
-
-  function handleChallengeUpdated(updated: CandidateChallengeDetail) {
-    setSelectedDetail(updated);
-    setChallenges((prev) =>
-      prev.map((item) =>
-        item.id === updated.id
-          ? {
-              ...item,
-              applicationStatus: updated.applicationStatus,
-            }
-          : item
-      )
-    );
-  }
+  const refreshList = useCallback(() => {
+    if (singleMode) return;
+    candidateChallengeApi
+      .list()
+      .then(setChallenges)
+      .catch(() => setLoadError("Gagal memperbarui daftar tantangan."));
+  }, [singleMode]);
 
   if (isAuthChecking) {
     return (
@@ -202,21 +156,20 @@ export function CandidateChallengesView({
 
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 sm:px-10">
         <div className="rounded-[32px] border border-border bg-surface p-6 sm:p-10">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              {singleMode && (
-                <Link
-                  href="/candidate/challenges"
-                  className="mb-2 inline-flex text-xs font-semibold text-grass-dark hover:underline"
-                >
-                  ← Kembali ke semua tantangan
-                </Link>
-              )}
-              <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">
-                Pilih tantangan, buktikan karyamu
-              </h1>
-            </div>
-          </div>
+          {singleMode && (
+            <Link
+              href="/candidate/challenges"
+              className="mb-2 inline-flex text-xs font-semibold text-grass-dark hover:underline"
+            >
+              ← Kembali ke semua tantangan
+            </Link>
+          )}
+          <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">
+            Tantangan
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Pilih tantangan, lamar, lalu kirim karyamu.
+          </p>
 
           {loadError && (
             <div className="mt-6">
@@ -225,79 +178,47 @@ export function CandidateChallengesView({
           )}
 
           {isLoadingList ? (
-            <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-6">
-                <div className="h-44 animate-pulse rounded-[24px] bg-cream/70" />
-                <div className="h-44 animate-pulse rounded-[24px] bg-cream/70" />
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[338px_minmax(0,1fr)]">
+              <div className="space-y-3">
+                <Skeleton className="h-28" />
+                <Skeleton className="h-28" />
               </div>
-              <div className="lg:col-span-6">
-                <div className="h-96 animate-pulse rounded-[28px] bg-cream/70" />
-              </div>
+              <Skeleton className="h-96" />
             </div>
-          ) : singleMode ? (
-            <div className="mt-8 max-w-2xl">
-              {isLoadingDetail ? (
-                <div className="h-96 animate-pulse rounded-[28px] bg-cream/70" />
-              ) : detailError ? (
-                <AlertBanner variant="error">{detailError}</AlertBanner>
-              ) : selectedDetail ? (
-                <ChallengeDetailPanel
-                  challenge={selectedDetail}
-                  onChallengeUpdated={handleChallengeUpdated}
-                />
-              ) : (
-                <AlertBanner variant="error">
-                  Tantangan tidak ditemukan.
-                </AlertBanner>
-              )}
+          ) : singleMode && selectedId ? (
+            <div className="mt-6 max-w-3xl">
+              <ChallengeDetailPanel key={selectedId} challengeId={selectedId} />
             </div>
+          ) : challenges.length === 0 ? (
+            !loadError && (
+              <Card className="mt-6">
+                <p className="text-sm text-muted">
+                  Belum ada tantangan yang tersedia saat ini.
+                </p>
+              </Card>
+            )
           ) : (
-            <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-              <section className="flex flex-col gap-4 lg:col-span-6">
-                <div className="flex items-center gap-2.5">
-                  <h2 className="text-base font-bold text-ink">
-                    Tantangan tersedia
-                  </h2>
-                  <Chip variant="cream">{challenges.length}</Chip>
-                </div>
-
-                {challenges.length === 0 ? (
-                  <Card>
-                    <p className="text-sm text-muted">
-                      Belum ada tantangan yang tersedia saat ini.
-                    </p>
-                  </Card>
-                ) : (
-                  <div className="flex flex-col gap-4">
-                    {challenges.map((challenge) => (
-                      <ChallengeCard
-                        key={challenge.id}
-                        challenge={challenge}
-                        isSelected={challenge.id === selectedId}
-                        onSelect={setSelectedId}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className="lg:col-span-6 lg:sticky lg:top-6">
-                {isLoadingDetail ? (
-                  <div className="h-96 animate-pulse rounded-[28px] bg-cream/70" />
-                ) : detailError ? (
-                  <AlertBanner variant="error">{detailError}</AlertBanner>
-                ) : selectedDetail ? (
-                  <ChallengeDetailPanel
-                    challenge={selectedDetail}
-                    onChallengeUpdated={handleChallengeUpdated}
+            <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[338px_minmax(0,1fr)]">
+              <section
+                aria-label="Daftar tantangan"
+                className="flex flex-col gap-3"
+              >
+                {challenges.map((challenge) => (
+                  <ChallengeCard
+                    key={challenge.id}
+                    challenge={challenge}
+                    isSelected={challenge.id === selectedId}
+                    onSelect={setSelectedId}
                   />
-                ) : (
-                  <Card>
-                    <p className="text-sm text-muted">
-                      Pilih salah satu tantangan di sebelah kiri untuk melihat
-                      instruksi dan mengirim karyamu.
-                    </p>
-                  </Card>
+                ))}
+              </section>
+              <section className="min-w-0">
+                {selectedId && (
+                  <ChallengeDetailPanel
+                    key={selectedId}
+                    challengeId={selectedId}
+                    onChanged={refreshList}
+                  />
                 )}
               </section>
             </div>

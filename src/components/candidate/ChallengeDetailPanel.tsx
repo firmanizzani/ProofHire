@@ -1,164 +1,224 @@
 "use client";
 
-import React, { useState } from "react";
-import { ApiClientError, candidateApi } from "@/lib/api-client";
-import type {
-  ApplicationStatus,
-  CandidateApplication,
-  CandidateChallengeDetail,
-  CandidateSubmission,
-} from "@/types/challenge";
+import React, { useCallback, useEffect, useState } from "react";
+import { ApiClientError } from "@/lib/api-client";
+import { candidateChallengeApi } from "@/lib/candidate-api";
+import type { SubmitWorkResponseData } from "@/types/api";
+import type { CandidateDetail, CandidateProgress } from "@/types/candidate";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Chip } from "@/components/ui/Chip";
-import { SubmissionSteps } from "@/components/candidate/SubmissionSteps";
-import { SubmitWorkForm } from "@/components/candidate/SubmitWorkForm";
-import { SubmissionSuccessCard } from "@/components/candidate/SubmissionSuccessCard";
+import { AlertIcon } from "@/components/ui/Icons";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressTracker } from "@/components/candidate/ProgressTracker";
 
 interface ChallengeDetailPanelProps {
-  challenge: CandidateChallengeDetail;
-  onChallengeUpdated: (updated: CandidateChallengeDetail) => void;
-  onBackToList?: () => void;
+  challengeId: string;
+  onChanged?: () => void;
+}
+
+interface PanelData {
+  detail: CandidateDetail;
+  progress: CandidateProgress | null;
+}
+
+async function fetchPanelData(challengeId: string): Promise<PanelData> {
+  const detail = await candidateChallengeApi.detail(challengeId);
+  const progress = detail.application
+    ? await candidateChallengeApi.progress(detail.application.id)
+    : null;
+  return { detail, progress };
+}
+
+function LoadingState() {
+  return (
+    <div role="status" aria-label="Memuat progress">
+      <Card className="flex flex-col gap-5">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3 w-64" />
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="flex items-center gap-3">
+            <Skeleton className="h-7 w-7 rounded-full" />
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-2 w-16" />
+              <Skeleton className="h-3 w-32" />
+            </div>
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
 }
 
 export function ChallengeDetailPanel({
-  challenge,
-  onChallengeUpdated,
-  onBackToList,
+  challengeId,
+  onChanged,
 }: ChallengeDetailPanelProps) {
+  const [data, setData] = useState<PanelData | null>(null);
+  const [hasError, setHasError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
-  const [applySuccessMsg, setApplySuccessMsg] = useState<string | null>(null);
+  const [justSubmitted, setJustSubmitted] = useState(false);
 
-  const status: ApplicationStatus = challenge.applicationStatus;
+  useEffect(() => {
+    let active = true;
+    fetchPanelData(challengeId)
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch(() => {
+        if (active) setHasError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [challengeId, attempt]);
+
+  const reload = useCallback(() => {
+    setHasError(false);
+    setData(null);
+    setAttempt((value) => value + 1);
+  }, []);
 
   async function handleApply() {
     setApplyError(null);
-    setApplySuccessMsg(null);
     setIsApplying(true);
-
     try {
-      const application: CandidateApplication = await candidateApi.apply(
-        challenge.id
-      );
-      setApplySuccessMsg(
-        "Lamaran berhasil dikirim! Sekarang kamu bisa mengirim karyamu."
-      );
-      onChallengeUpdated({
-        ...challenge,
-        applicationStatus: "APPLIED",
-        application,
-      });
+      await candidateChallengeApi.apply(challengeId);
+      reload();
+      onChanged?.();
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        setApplyError(error.message);
-      } else {
-        setApplyError("Gagal melamar tantangan. Silakan coba lagi.");
-      }
+      setApplyError(
+        error instanceof ApiClientError
+          ? error.message
+          : "Gagal melamar tantangan. Coba lagi."
+      );
     } finally {
       setIsApplying(false);
     }
   }
 
-  function handleSubmissionSuccess(submission: CandidateSubmission) {
-    if (!challenge.application) return;
-    onChallengeUpdated({
-      ...challenge,
-      applicationStatus: "SUBMITTED",
-      application: {
-        ...challenge.application,
-        status: "SUBMITTED",
-        submission,
-      },
+  function handleSubmitted(submission: SubmitWorkResponseData) {
+    setJustSubmitted(true);
+    setData((current) => {
+      if (!current?.progress || !current.detail.application) return current;
+      return {
+        detail: {
+          ...current.detail,
+          application: {
+            ...current.detail.application,
+            submission: {
+              stageId: submission.stageId,
+              submittedAt: submission.submittedAt,
+            },
+          },
+        },
+        progress: {
+          ...current.progress,
+          stages: current.progress.stages.map((stage) =>
+            stage.id === submission.stageId
+              ? { ...stage, status: "MENUNGGU_PENILAIAN" }
+              : stage
+          ),
+        },
+      };
     });
+    onChanged?.();
   }
 
+  if (hasError) {
+    return (
+      <Card className="flex flex-col items-center gap-3 text-center">
+        <AlertIcon size={20} className="text-danger" />
+        <h2 className="text-lg font-semibold text-ink">Gagal memuat progress</h2>
+        <p className="text-sm text-muted">
+          Terjadi kesalahan saat mengambil data.
+        </p>
+        <Button variant="secondary" onClick={reload}>
+          Coba lagi
+        </Button>
+      </Card>
+    );
+  }
+
+  if (!data) return <LoadingState />;
+
+  const { detail, progress } = data;
+  const currentStage =
+    detail.stages.find((stage) => stage.id === progress?.activeStageId) ??
+    (progress?.overallStatus === "DITERIMA"
+      ? detail.stages.at(-1)
+      : detail.stages[0]);
+
   return (
-    <Card className="flex flex-col gap-5">
-      {challenge.application?.submission ? (
-        <SubmissionSuccessCard
-          challengeTitle={challenge.title}
-          submission={challenge.application.submission}
-          onBackToList={onBackToList}
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="break-words font-display text-2xl font-bold text-ink">
+          {detail.title}
+        </h2>
+        <p className="text-xs text-muted">Posisi yang dituju</p>
+        <p className="text-sm font-semibold text-ink">{detail.position}</p>
+      </div>
+
+      {progress ? (
+        <ProgressTracker
+          progress={progress}
+          submittedAt={detail.application?.submission}
+          justSubmitted={justSubmitted}
+          onSubmitted={handleSubmitted}
         />
       ) : (
-        <>
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Chip variant="cream">{challenge.position}</Chip>
-              <Chip variant="neutral">{challenge.recruiterName}</Chip>
-              <Chip variant="sky">Tahap {challenge.stageNumber}</Chip>
-            </div>
-            <h2 className="mt-1 font-sans text-2xl font-bold text-ink sm:text-3xl">
-              {challenge.title}
-            </h2>
-          </div>
-
-          <SubmissionSteps status={status} />
-
-          {status === "NOT_APPLIED" ? (
-            <AlertBanner variant="info">
-              Lamar tantangan ini dulu sebelum bisa mengirim karya. Satu lamaran
-              berlaku per tantangan.
-            </AlertBanner>
-          ) : (
-            <AlertBanner variant="success">
-              {applySuccessMsg ??
-                "Kamu sudah melamar tantangan ini. Satu lamaran per tantangan."}
-            </AlertBanner>
-          )}
-
-          <div className="rounded-[20px] border border-border bg-surface p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted">
-              Detail tugas
+        <Card className="flex flex-col gap-4">
+          <div>
+            <h3 className="font-display text-2xl font-bold text-ink">
+              Tahap seleksi
+            </h3>
+            <p className="text-[13px] text-muted">
+              {detail.stages.length} tahap
             </p>
-            <p className="mt-1.5 text-sm leading-relaxed text-ink">
-              {challenge.instructions}
-            </p>
-            {challenge.guidebookUrl && (
-              <div className="mt-3 border-t border-border pt-3">
-                <p className="text-xs text-muted">
-                  Untuk panduan lengkap dan ketentuan soal, buka tautan berikut:
-                </p>
-                <a
-                  href={challenge.guidebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-grass-dark hover:underline"
-                >
-                  <span>Guidebook Soal Tugas</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
-              </div>
-            )}
           </div>
-
-          {status === "NOT_APPLIED" && (
-            <div className="flex flex-col gap-3 pt-1">
-              {applyError && (
-                <AlertBanner variant="error">{applyError}</AlertBanner>
-              )}
-              <Button
-                variant="primary"
-                fullWidth
-                isLoading={isApplying}
-                loadingText="Memproses lamaran..."
-                onClick={handleApply}
-              >
-                Lamar Tantangan →
-              </Button>
-            </div>
-          )}
-
-          {status === "APPLIED" && challenge.application && (
-            <SubmitWorkForm
-              applicationId={challenge.application.id}
-              onSuccess={handleSubmissionSuccess}
-            />
-          )}
-        </>
+          <ol className="flex flex-col gap-3">
+            {detail.stages.map((stage) => (
+              <li key={stage.id} className="flex items-center gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-xs font-bold text-grass-dark">
+                  {stage.stageNumber}
+                </span>
+                <span className="min-w-0 break-words text-sm font-semibold text-ink">
+                  {stage.name}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {applyError && <AlertBanner>{applyError}</AlertBanner>}
+          <div className="flex justify-end">
+            <Button
+              isLoading={isApplying}
+              loadingText="Memproses lamaran…"
+              onClick={handleApply}
+            >
+              Lamar tantangan
+            </Button>
+          </div>
+        </Card>
       )}
-    </Card>
+
+      <Card className="flex flex-col gap-4">
+        <div>
+          <h3 className="text-sm font-semibold text-ink">Deskripsi</h3>
+          <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-muted">
+            {detail.description}
+          </p>
+        </div>
+        {currentStage && (
+          <div className="rounded-2xl bg-cream p-4">
+            <h3 className="text-sm font-semibold text-ink">Instruksi tugas</h3>
+            <p className="mt-2 whitespace-pre-line break-words text-[13px] leading-relaxed text-ink">
+              {currentStage.instructions}
+            </p>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
