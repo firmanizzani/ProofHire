@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ProofHire — Seleksi Berbasis Karya",
+  title: "ProofHire",
   description:
-    "Platform seleksi kandidat berbasis tantangan dan karya nyata untuk Milestone 1.",
+    "Platform seleksi kandidat berbasis tantangan dan karya nyata.",
 };
 
 export default function RootLayout({
