@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { m2RecruiterApi } from "@/lib/m2-api";
 import type {
@@ -25,7 +25,10 @@ export default function RecruiterAssessmentsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
-  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [generatingSubmissionId, setGeneratingSubmissionId] = useState<string | null>(
+    null
+  );
+  const activeSubRef = useRef<string>("");
 
   const syncFormFromSubmission = useCallback(
     (
@@ -66,6 +69,7 @@ export default function RecruiterAssessmentsPage() {
           m2RecruiterApi.getSubmissionDetail(submissionId),
           m2RecruiterApi.getAiSummary(submissionId),
         ]);
+        if (activeSubRef.current !== submissionId) return;
         const merged: StageSubmissionItem = { ...detail, aiSummary };
         setWorkspace((prev) => {
           if (!prev) return prev;
@@ -103,6 +107,7 @@ export default function RecruiterAssessmentsPage() {
         if (firstStage) {
           setSelectedStageId(firstStage.id);
           const firstSub = firstStage.submissions[0] ?? null;
+          activeSubRef.current = firstSub?.submissionId ?? "";
           setSelectedSubmissionId(firstSub?.submissionId ?? "");
           syncFormFromSubmission(firstSub, firstStage);
           if (firstSub) {
@@ -114,6 +119,7 @@ export default function RecruiterAssessmentsPage() {
           }
         } else {
           setSelectedStageId("");
+          activeSubRef.current = "";
           setSelectedSubmissionId("");
           setScores({});
         }
@@ -198,6 +204,7 @@ export default function RecruiterAssessmentsPage() {
     setSelectedStageId(stageId);
     const stage = workspace?.stages.find((s) => s.id === stageId);
     const firstSub = stage?.submissions[0] ?? null;
+    activeSubRef.current = firstSub?.submissionId ?? "";
     setSelectedSubmissionId(firstSub?.submissionId ?? "");
     syncFormFromSubmission(firstSub, stage);
     if (firstSub && stage) {
@@ -210,6 +217,7 @@ export default function RecruiterAssessmentsPage() {
   }
 
   async function handleSelectSubmission(sub: StageSubmissionItem) {
+    activeSubRef.current = sub.submissionId;
     setSelectedSubmissionId(sub.submissionId);
     syncFormFromSubmission(sub, currentStage);
     if (currentStage) {
@@ -223,10 +231,11 @@ export default function RecruiterAssessmentsPage() {
 
   async function handleGenerateAi(regenerate = false) {
     if (!currentSubmission) return;
-    setIsGeneratingAi(true);
+    const targetSubId = currentSubmission.submissionId;
+    setGeneratingSubmissionId(targetSubId);
     try {
       const aiResult = await m2RecruiterApi.generateAiSummary(
-        currentSubmission.submissionId,
+        targetSubId,
         regenerate
       );
       setWorkspace((prev) => {
@@ -236,7 +245,7 @@ export default function RecruiterAssessmentsPage() {
           stages: prev.stages.map((st) => ({
             ...st,
             submissions: st.submissions.map((sub) =>
-              sub.submissionId === currentSubmission.submissionId
+              sub.submissionId === targetSubId
                 ? { ...sub, aiSummary: aiResult }
                 : sub
             ),
@@ -248,14 +257,14 @@ export default function RecruiterAssessmentsPage() {
         err instanceof Error ? err.message : "Gagal memproses ringkasan AI."
       );
     } finally {
-      setIsGeneratingAi(false);
+      setGeneratingSubmissionId((prev) => (prev === targetSubId ? null : prev));
     }
   }
 
   async function handleSubmitAssessment(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSubmission || !currentStage) return;
-    if (currentSubmission.stageStatus === "DINILAI") return;
+    if (Boolean(currentSubmission.assessment)) return;
 
     setSaveError(null);
     setSaveSuccess(null);
@@ -308,7 +317,7 @@ export default function RecruiterAssessmentsPage() {
     }
   }
 
-  const isAlreadyAssessed = currentSubmission?.stageStatus === "DINILAI";
+  const isAlreadyAssessed = Boolean(currentSubmission?.assessment);
 
   return (
     <div data-surface="soft">
@@ -402,7 +411,7 @@ export default function RecruiterAssessmentsPage() {
               ) : (
                 currentStage?.submissions.map((sub) => {
                   const active = sub.submissionId === selectedSubmissionId;
-                  const isAssessed = sub.stageStatus === "DINILAI";
+                  const isAssessed = Boolean(sub.assessment);
                   return (
                     <button
                       key={sub.submissionId}
@@ -416,7 +425,10 @@ export default function RecruiterAssessmentsPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-ink">
-                          {sub.candidateName}
+                          {sub.candidateName}{" "}
+                          <span className="text-xs font-semibold text-muted">
+                            · #{sub.attemptNo}
+                          </span>
                         </span>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -496,7 +508,9 @@ export default function RecruiterAssessmentsPage() {
                 {/* Panel AI Summary */}
                 <AiSummaryPanel
                   aiSummary={currentSubmission.aiSummary}
-                  isLoading={isGeneratingAi}
+                  isLoading={
+                    generatingSubmissionId === currentSubmission.submissionId
+                  }
                   onGenerate={handleGenerateAi}
                 />
 

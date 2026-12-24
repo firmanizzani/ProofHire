@@ -343,11 +343,13 @@ export default function ApplicationSummaryPage() {
                           {log.beforeStatus ? `${log.beforeStatus} → ` : ""}
                           {log.afterStatus}
                         </span>
-                        {log.stageTo && (
+                        {(log.stageFrom || log.stageTo) && (
                           <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-muted">
-                            {log.stageFrom && log.stageFrom !== log.stageTo
+                            {log.stageFrom &&
+                            log.stageTo &&
+                            log.stageFrom !== log.stageTo
                               ? `${log.stageFrom} → ${log.stageTo}`
-                              : log.stageTo}
+                              : (log.stageTo ?? log.stageFrom)}
                           </span>
                         )}
                       </div>

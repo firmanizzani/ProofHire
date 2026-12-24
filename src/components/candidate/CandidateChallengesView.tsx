@@ -124,7 +124,7 @@ export function CandidateChallengesView({
     return (
       <div className="flex min-h-screen flex-col bg-sky">
         <Navbar user={user} />
-        <main className="mx-auto flex w-full max-w-[1360px] flex-1 items-center justify-center px-4 py-10">
+        <main className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-1 items-center justify-center px-4 py-10 pb-36">
           <Card className="max-w-lg">
             <h1 className="font-display text-2xl font-bold text-ink">
               Halaman Khusus Kandidat
@@ -154,7 +154,7 @@ export function CandidateChallengesView({
 
       <Navbar user={user} />
 
-      <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 sm:px-10">
+      <main className="relative z-10 mx-auto w-full max-w-[1360px] flex-1 px-4 py-7 pb-36 sm:px-10 sm:pb-36">
         <div className="rounded-[32px] border border-border bg-surface p-6 sm:p-10">
           {singleMode && (
             <Link

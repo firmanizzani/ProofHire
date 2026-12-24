@@ -26,7 +26,7 @@ export function AuthShell({
         className="pointer-events-none absolute left-16 bottom-28 hidden h-12 w-40 rounded-full bg-card/70 lg:block"
       />
 
-      <main className="mx-auto flex w-full max-w-[1360px] flex-1 flex-col items-center justify-center gap-10 px-4 py-12 sm:px-10 lg:flex-row lg:items-start lg:justify-between lg:py-20">
+      <main className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-1 flex-col items-center justify-center gap-10 px-4 py-12 pb-36 sm:px-10 lg:flex-row lg:items-start lg:justify-between lg:py-20 lg:pb-36">
         <section className="flex w-full max-w-[600px] flex-col items-start gap-6 lg:pt-4">
           <LogoProofHire />
 
