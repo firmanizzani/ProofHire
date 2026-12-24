@@ -11,18 +11,15 @@ interface ReactivateDialogProps {
   onConfirm: (reason: string) => void;
 }
 
-export function ReactivateDialog({
+function ReactivateDialogContent({
   candidateName,
-  isOpen,
   isSaving,
   errorMessage,
   onClose,
   onConfirm,
-}: ReactivateDialogProps) {
+}: Omit<ReactivateDialogProps, "isOpen">) {
   const [reason, setReason] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -113,4 +110,9 @@ export function ReactivateDialog({
       </div>
     </div>
   );
+}
+
+export function ReactivateDialog({ isOpen, ...props }: ReactivateDialogProps) {
+  if (!isOpen) return null;
+  return <ReactivateDialogContent {...props} />;
 }

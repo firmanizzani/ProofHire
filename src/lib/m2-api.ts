@@ -148,6 +148,7 @@ interface BackendApplicationDetail {
     stageNumber: number;
     name: string;
     passingThreshold: number;
+    criteria: RubricCriterion[];
     status: StageProgressStatus;
     outcome: StageDecision | null;
     submissions: {
@@ -166,7 +167,7 @@ interface BackendApplicationDetail {
           criterionId: string;
           criterionName: string;
           weight: number;
-          minimumScore: number;
+          minimumScore?: number;
           score: number;
         }[];
       } | null;
@@ -407,31 +408,40 @@ export const m2RecruiterApi = {
       overallStatus: detail.overallStatus,
       activeStageId: detail.activeStageId,
       activeStageName,
-      stages: detail.stages.map((st) => ({
-        stageId: st.id,
-        stageNumber: st.stageNumber,
-        stageName: st.name,
-        status: st.status,
-        outcome: st.outcome,
-        passingThreshold: Number(st.passingThreshold),
-        submissions: st.submissions.map((sub) => ({
-          id: sub.id,
-          attemptNo: sub.attemptNo,
-          repositoryUrl: sub.repositoryUrl,
-          summary: sub.summary,
-          submittedAt: sub.submittedAt,
-          assessment: sub.assessment
-            ? {
-                id: sub.assessment.id,
-                finalScore: Number(sub.assessment.finalScore),
-                decision: sub.assessment.decision,
-                reason: sub.assessment.reason,
-                assessedAt: sub.assessment.assessedAt,
-                scores: sub.assessment.scores,
-              }
-            : null,
-        })),
-      })),
+      stages: detail.stages.map((st) => {
+        const minScoreMap = new Map(
+          (st.criteria ?? []).map((cr) => [cr.id, cr.minimumScore])
+        );
+        return {
+          stageId: st.id,
+          stageNumber: st.stageNumber,
+          stageName: st.name,
+          status: st.status,
+          outcome: st.outcome,
+          passingThreshold: Number(st.passingThreshold),
+          submissions: st.submissions.map((sub) => ({
+            id: sub.id,
+            attemptNo: sub.attemptNo,
+            repositoryUrl: sub.repositoryUrl,
+            summary: sub.summary,
+            submittedAt: sub.submittedAt,
+            assessment: sub.assessment
+              ? {
+                  id: sub.assessment.id,
+                  finalScore: Number(sub.assessment.finalScore),
+                  decision: sub.assessment.decision,
+                  reason: sub.assessment.reason,
+                  assessedAt: sub.assessment.assessedAt,
+                  scores: sub.assessment.scores.map((sc) => ({
+                    ...sc,
+                    minimumScore:
+                      sc.minimumScore ?? minScoreMap.get(sc.criterionId) ?? 0,
+                  })),
+                }
+              : null,
+          })),
+        };
+      }),
       auditLogs,
     };
   },
