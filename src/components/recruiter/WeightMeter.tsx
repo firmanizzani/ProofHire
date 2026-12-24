@@ -1,28 +1,32 @@
 import React from "react";
-import { Chip } from "@/components/ui/Chip";
-import { ProgressBar } from "@/components/ui/ProgressBar";
+import { AlertIcon, CheckIcon } from "@/components/ui/Icons";
 import { REQUIRED_TOTAL_WEIGHT } from "@/components/recruiter/challengeFormUtils";
 
-interface WeightMeterProps {
-  total: number;
-  isDirty: boolean;
-}
-
-export function WeightMeter({ total, isDirty }: WeightMeterProps) {
+export function WeightMeter({ total }: { total: number }) {
   const isValid = total === REQUIRED_TOTAL_WEIGHT;
-  const showInvalid = isDirty && !isValid;
-  const tone = isValid ? "valid" : showInvalid ? "invalid" : "neutral";
-  const chipVariant = isValid ? "grass" : showInvalid ? "danger" : "cream";
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-bold text-ink">Total bobot</span>
-        <Chip variant={chipVariant}>
-          {total}% dari {REQUIRED_TOTAL_WEIGHT}%
-        </Chip>
+    <div className="border-t border-border pt-3" aria-live="polite">
+      <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+        <span className="text-ink">Total bobot</span>
+        <span
+          className={`inline-flex items-center gap-1.5 ${
+            isValid ? "text-ink" : "text-danger"
+          }`}
+        >
+          {isValid ? (
+            <CheckIcon className="text-grass-dark" />
+          ) : (
+            <AlertIcon />
+          )}
+          {total}%
+        </span>
       </div>
-      <ProgressBar value={total} tone={tone} label="Total bobot kriteria" />
+      {!isValid && (
+        <p className="mt-2 text-xs font-semibold text-danger">
+          Total bobot harus {REQUIRED_TOTAL_WEIGHT}%.
+        </p>
+      )}
     </div>
   );
 }

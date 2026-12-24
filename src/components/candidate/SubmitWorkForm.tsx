@@ -1,76 +1,77 @@
 "use client";
 
 import React, { useState } from "react";
-import { ApiClientError, candidateApi } from "@/lib/api-client";
-import type { CandidateSubmission } from "@/types/challenge";
+import { ApiClientError } from "@/lib/api-client";
+import { candidateChallengeApi } from "@/lib/candidate-api";
+import type { SubmitWorkResponseData } from "@/types/api";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { SendIcon } from "@/components/ui/Icons";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 
 interface SubmitWorkFormProps {
   applicationId: string;
-  onSuccess: (submission: CandidateSubmission) => void;
+  stageId: string;
+  onSuccess: (submission: SubmitWorkResponseData) => void;
 }
 
+const MAX_URL_LENGTH = 2048;
 const MAX_SUMMARY_LENGTH = 1000;
+
+function isHttpUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export function SubmitWorkForm({
   applicationId,
+  stageId,
   onSuccess,
 }: SubmitWorkFormProps) {
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [summary, setSummary] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [repoError, setRepoError] = useState<string | undefined>(undefined);
-  const [summaryError, setSummaryError] = useState<string | undefined>(
-    undefined
-  );
+  const [errors, setErrors] = useState<{ url?: string; summary?: string }>({});
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isLoading) return;
+
+    const url = repositoryUrl.trim();
+    const text = summary.trim();
+    const nextErrors = {
+      url:
+        isHttpUrl(url) && url.length <= MAX_URL_LENGTH
+          ? undefined
+          : "Masukkan tautan repositori yang valid, diawali https://",
+      summary: text ? undefined : "Ringkasan singkat wajib diisi.",
+    };
+    setErrors(nextErrors);
     setErrorMessage(null);
-    setRepoError(undefined);
-    setSummaryError(undefined);
-
-    const trimmedUrl = repositoryUrl.trim();
-    const trimmedSummary = summary.trim();
-
-    if (!trimmedUrl.startsWith("https://")) {
-      const msg = "Gunakan tautan yang diawali https://";
-      setRepoError(msg);
-      setErrorMessage(
-        "Pengiriman gagal. Tautan repository tidak valid. Isianmu masih tersimpan, perbaiki tautan lalu coba lagi."
-      );
-      return;
-    }
-
-    if (trimmedSummary.length < 1 || trimmedSummary.length > MAX_SUMMARY_LENGTH) {
-      const msg = `Ringkasan karya wajib diisi (1–${MAX_SUMMARY_LENGTH} karakter).`;
-      setSummaryError(msg);
-      setErrorMessage(msg);
-      return;
-    }
+    if (nextErrors.url || nextErrors.summary) return;
 
     setIsLoading(true);
     try {
-      const submission = await candidateApi.submitWork(applicationId, {
-        repositoryUrl: trimmedUrl,
-        summary: trimmedSummary,
-      });
-      onSuccess(submission);
+      onSuccess(
+        await candidateChallengeApi.submit(applicationId, {
+          stageId,
+          repositoryUrl: url,
+          summary: text,
+        })
+      );
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        setErrorMessage(error.message);
-        if (error.code === "INVALID_REPOSITORY_URL") {
-          setRepoError("Gunakan tautan yang diawali https://");
-        }
-      } else {
-        setErrorMessage(
-          "Gagal mengirim karya. Isianmu masih tersimpan, silakan coba lagi."
-        );
-      }
+      setErrorMessage(
+        error instanceof ApiClientError && error.status === 409
+          ? `${error.message} Muat ulang halaman untuk melihat status terbaru.`
+          : "Gagal mengirim karya. Coba lagi."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -78,57 +79,48 @@ export function SubmitWorkForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      {errorMessage && <AlertBanner variant="error">{errorMessage}</AlertBanner>}
-
       <Input
-        label="Tautan repository"
+        label="Tautan repositori"
         type="url"
         name="repositoryUrl"
-        placeholder="https://github.com/username/nama-proyek"
+        placeholder="https://github.com/username/repositori"
+        maxLength={MAX_URL_LENGTH}
         value={repositoryUrl}
-        onChange={(e) => {
-          setRepositoryUrl(e.target.value);
-          if (repoError) setRepoError(undefined);
+        onChange={(event) => {
+          setRepositoryUrl(event.target.value);
+          setErrors((prev) => ({ ...prev, url: undefined }));
         }}
-        error={repoError}
-        disabled={isLoading}
-        required
+        error={errors.url}
+        readOnly={isLoading}
       />
-
-      <div className="flex flex-col gap-1">
-        <Textarea
-          label="Ringkasan karya"
-          name="summary"
-          rows={5}
-          maxLength={MAX_SUMMARY_LENGTH}
-          placeholder="Ceritakan pendekatan, teknologi yang dipakai, dan hal yang ingin kamu tunjukkan…"
-          value={summary}
-          onChange={(e) => {
-            setSummary(e.target.value);
-            if (summaryError) setSummaryError(undefined);
-          }}
-          error={summaryError}
-          disabled={isLoading}
-          required
-        />
-        <p className="text-right text-xs text-muted">
-          {summary.length} / {MAX_SUMMARY_LENGTH} karakter
-        </p>
-      </div>
-
-      <div className="flex flex-col items-end gap-2 pt-1">
-        <Button
-          type="submit"
-          variant="primary"
-          isLoading={isLoading}
-          loadingText="Mengirim karya..."
-        >
-          Kirim Karya →
-        </Button>
-        {isLoading && (
-          <p className="text-xs text-muted">
-            Mohon tunggu, jangan tutup halaman ini.
-          </p>
+      <Textarea
+        label="Ringkasan singkat"
+        name="summary"
+        rows={3}
+        maxLength={MAX_SUMMARY_LENGTH}
+        placeholder="Jelaskan singkat apa yang kamu bangun"
+        value={summary}
+        onChange={(event) => {
+          setSummary(event.target.value);
+          setErrors((prev) => ({ ...prev, summary: undefined }));
+        }}
+        error={errors.summary}
+        hint={`${summary.length} / ${MAX_SUMMARY_LENGTH} karakter`}
+        readOnly={isLoading}
+      />
+      {errorMessage && <AlertBanner>{errorMessage}</AlertBanner>}
+      <div className="flex justify-end">
+        {isLoading ? (
+          <span role="status">
+            <Chip className="px-4 py-2">Mengirim…</Chip>
+          </span>
+        ) : (
+          <Button type="submit">
+            <span className="inline-flex items-center gap-2">
+              <SendIcon />
+              Kirim karya
+            </span>
+          </Button>
         )}
       </div>
     </form>
